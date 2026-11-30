@@ -1,0 +1,62 @@
+/* TSH-WebUI: Theme Tokens (Light [default], Gray, Dark) */
+
+:root,
+[data-tsh-theme="light"] {
+  --tsh-bg-workspace: #e8eaed;
+  --tsh-bg-host: #ffffff;
+  --tsh-bg-view: #f4f5f7;
+  --tsh-bg-panel: #f8f9fa;
+  --tsh-bg-toolbar: #ebedf0;
+  --tsh-bg-input: #ffffff;
+  --tsh-bg-hover: #e2e6ea;
+  --tsh-bg-selected: #0078d7;
+  --tsh-text-primary: #1f2328;
+  --tsh-text-muted: #59636e;
+  --tsh-text-selected: #ffffff;
+  --tsh-border: #d0d7de;
+  --tsh-splitter: #c8cfd6;
+  --tsh-splitter-hover: #0078d7;
+  --tsh-splitter-active: #005a9e;
+  --tsh-menu-bg: #ffffff;
+  --tsh-menu-border: #d0d7de;
+}
+
+[data-tsh-theme="gray"] {
+  --tsh-bg-workspace: #4a4d50;
+  --tsh-bg-host: #5c6064;
+  --tsh-bg-view: #525559;
+  --tsh-bg-panel: #63676c;
+  --tsh-bg-toolbar: #565a5e;
+  --tsh-bg-input: #4c5054;
+  --tsh-bg-hover: #6e7378;
+  --tsh-bg-selected: #2b7de9;
+  --tsh-text-primary: #f1f3f4;
+  --tsh-text-muted: #cfd4da;
+  --tsh-text-selected: #ffffff;
+  --tsh-border: #787d82;
+  --tsh-splitter: #45484b;
+  --tsh-splitter-hover: #4da3ff;
+  --tsh-splitter-active: #2b7de9;
+  --tsh-menu-bg: #565a5e;
+  --tsh-menu-border: #787d82;
+}
+
+[data-tsh-theme="dark"] {
+  --tsh-bg-workspace: #181818;
+  --tsh-bg-host: #1e1e1e;
+  --tsh-bg-view: #141414;
+  --tsh-bg-panel: #252526;
+  --tsh-bg-toolbar: #333333;
+  --tsh-bg-input: #1e1e1e;
+  --tsh-bg-hover: #2a2d2e;
+  --tsh-bg-selected: #094771;
+  --tsh-text-primary: #d4d4d4;
+  --tsh-text-muted: #888888;
+  --tsh-text-selected: #ffffff;
+  --tsh-border: #3c3c3c;
+  --tsh-splitter: #444444;
+  --tsh-splitter-hover: #0078d7;
+  --tsh-splitter-active: #005a9e;
+  --tsh-menu-bg: #252526;
+  --tsh-menu-border: #454545;
+}

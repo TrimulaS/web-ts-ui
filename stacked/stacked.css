@@ -1,0 +1,113 @@
+/* TSH-WebUI: Stacked Layout (Z-Order Floating Windows) Styles */
+
+.tsh-stacked-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 100;
+}
+
+.tsh-float-win {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  pointer-events: auto;
+  background-color: var(--tsh-bg-panel, #252526);
+  color: var(--tsh-text-primary, #d4d4d4);
+  border: 1px solid var(--tsh-border, #454545);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  overflow: hidden;
+  transition: box-shadow 0.15s ease;
+}
+
+.tsh-float-win.tsh-focused {
+  border-color: var(--tsh-bg-selected, #0078d7);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.tsh-float-win.tsh-maximized {
+  border-radius: 0;
+}
+
+/* Universal Top-Center Pill Handle */
+.tsh-win-header {
+  flex: 0 0 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 8px;
+  position: relative;
+  background-color: var(--tsh-bg-toolbar, #333333);
+  border-bottom: 1px solid var(--tsh-border, #3c3c3c);
+  user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+
+.tsh-win-header:active {
+  cursor: grabbing;
+}
+
+.tsh-win-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tsh-text-muted, #888888);
+  pointer-events: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  padding-right: 8px;
+}
+
+.tsh-win-pill {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 14px;
+  border-radius: 3px;
+  background-color: transparent;
+  color: var(--tsh-text-primary, #d4d4d4);
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.tsh-win-pill:hover {
+  background-color: var(--tsh-bg-selected, #0078d7);
+  color: var(--tsh-text-selected, #ffffff);
+}
+
+.tsh-win-pill:active {
+  cursor: grabbing;
+}
+
+.tsh-win-body {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* 8-Direction Resize Handles */
+.tsh-resizer {
+  position: absolute;
+  z-index: 20;
+}
+.tsh-resizer-n  { top: -3px; left: 6px; right: 6px; height: 6px; cursor: ns-resize; }
+.tsh-resizer-s  { bottom: -3px; left: 6px; right: 6px; height: 6px; cursor: ns-resize; }
+.tsh-resizer-e  { right: -3px; top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; }
+.tsh-resizer-w  { left: -3px; top: 6px; bottom: 6px; width: 6px; cursor: ew-resize; }
+.tsh-resizer-nw { top: -4px; left: -4px; width: 10px; height: 10px; cursor: nwse-resize; }
+.tsh-resizer-ne { top: -4px; right: -4px; width: 10px; height: 10px; cursor: nesw-resize; }
+.tsh-resizer-sw { bottom: -4px; left: -4px; width: 10px; height: 10px; cursor: nesw-resize; }
+.tsh-resizer-se { bottom: -4px; right: -4px; width: 10px; height: 10px; cursor: nwse-resize; }

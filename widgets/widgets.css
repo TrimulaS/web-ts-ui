@@ -1,0 +1,341 @@
+/* TSH-WebUI: Atomic & Composite Widget Styles */
+
+.tsh-widget {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  color: var(--tsh-text-primary);
+  background-color: var(--tsh-bg-panel);
+}
+
+/* 1. TextAreaWidget */
+.tsh-w-textarea {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--tsh-text-primary);
+  background-color: var(--tsh-bg-input);
+}
+
+/* 2 & 3. ListView & ListViewCheckBox */
+.tsh-w-listview {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+  user-select: none;
+  background-color: var(--tsh-bg-panel);
+}
+
+.tsh-w-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px solid var(--tsh-border);
+}
+
+.tsh-w-list-row:hover {
+  background-color: var(--tsh-bg-hover);
+}
+
+.tsh-w-list-row.tsh-selected {
+  background-color: var(--tsh-bg-selected);
+  color: var(--tsh-text-selected);
+}
+
+.tsh-w-list-cb {
+  margin: 0;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.tsh-w-list-label {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4. ToolBarWidget (Reusable Atomic Toolbar) */
+.tsh-w-toolbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background-color: var(--tsh-bg-toolbar);
+  border-bottom: 1px solid var(--tsh-border);
+  padding: 3px 4px;
+  gap: 2px;
+}
+
+.tsh-w-toolbar.tsh-toolbar-bottom {
+  border-bottom: none;
+  border-top: 1px solid var(--tsh-border);
+}
+
+.tsh-w-toolbar-btn {
+  flex: 1 1 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: var(--tsh-text-primary);
+  font-size: 14px;
+  line-height: 1;
+  padding: 4px 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tsh-w-toolbar-btn:hover {
+  background-color: var(--tsh-bg-hover);
+  border-color: var(--tsh-border);
+}
+
+.tsh-w-toolbar-btn:active {
+  background-color: var(--tsh-bg-selected);
+  color: var(--tsh-text-selected);
+}
+
+.tsh-w-toolbar-sep {
+  width: 1px;
+  height: 16px;
+  background-color: var(--tsh-border);
+  flex: 0 0 auto;
+}
+
+/* 5. TabViewWidget */
+.tsh-w-tabview {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--tsh-bg-panel);
+}
+
+.tsh-w-tabview.tsh-tabs-bottom {
+  flex-direction: column;
+}
+
+.tsh-w-tabview.tsh-tabs-top {
+  flex-direction: column-reverse;
+}
+
+.tsh-w-tab-pages {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+}
+
+.tsh-w-tab-pane {
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.tsh-w-tab-pane.tsh-active {
+  display: flex;
+  flex-direction: column;
+}
+
+.tsh-w-tab-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  background-color: var(--tsh-bg-toolbar);
+  border-top: 1px solid var(--tsh-border);
+  padding: 0 4px;
+  gap: 2px;
+  user-select: none;
+}
+
+.tsh-w-tabview.tsh-tabs-top .tsh-w-tab-bar {
+  border-top: none;
+  border-bottom: 1px solid var(--tsh-border);
+}
+
+.tsh-w-tab-bar.tsh-align-left {
+  justify-content: flex-start;
+}
+
+.tsh-w-tab-bar.tsh-align-right {
+  justify-content: flex-end;
+}
+
+.tsh-w-tab-btn {
+  background: transparent;
+  border: none;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  color: var(--tsh-text-muted);
+  padding: 4px 10px;
+  font-size: 14px;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tsh-w-tab-btn:hover {
+  color: var(--tsh-text-primary);
+  background-color: var(--tsh-bg-hover);
+}
+
+.tsh-w-tabview.tsh-tabs-bottom .tsh-w-tab-btn.tsh-active {
+  color: var(--tsh-text-primary);
+  background-color: var(--tsh-bg-panel);
+  border-top-color: var(--tsh-bg-selected);
+}
+
+.tsh-w-tabview.tsh-tabs-top .tsh-w-tab-btn.tsh-active {
+  color: var(--tsh-text-primary);
+  background-color: var(--tsh-bg-panel);
+  border-bottom-color: var(--tsh-bg-selected);
+}
+
+/* 6. TableWidget (Typed editable cells) */
+.tsh-w-table-wrap {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background-color: var(--tsh-bg-input);
+}
+
+.tsh-w-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+
+.tsh-w-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--tsh-bg-toolbar);
+  color: var(--tsh-text-muted);
+  font-weight: 600;
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--tsh-border);
+  border-right: 1px solid var(--tsh-border);
+}
+
+.tsh-w-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--tsh-border);
+  border-right: 1px solid var(--tsh-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tsh-w-table tr:hover td {
+  background-color: var(--tsh-bg-hover);
+}
+
+.tsh-w-cell-input,
+.tsh-w-cell-select {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--tsh-bg-panel);
+  color: var(--tsh-text-primary);
+  border: 1px solid var(--tsh-border);
+  border-radius: 2px;
+  padding: 2px 4px;
+  font-size: 12px;
+  outline: none;
+}
+
+.tsh-w-cell-input:focus,
+.tsh-w-cell-select:focus {
+  border-color: var(--tsh-bg-selected);
+}
+
+/* Composite Container Layouts */
+.tsh-w-composite-col {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.tsh-w-composite-fill {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+
+/* Settings Form Controls */
+.tsh-w-settings-group {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tsh-w-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tsh-w-field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.tsh-w-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tsh-text-muted);
+}
+
+.tsh-w-control {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--tsh-border);
+  background-color: var(--tsh-bg-input);
+  color: var(--tsh-text-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.tsh-w-control:focus {
+  border-color: var(--tsh-bg-selected);
+}

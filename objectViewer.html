@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en" data-tsh-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TSH-WebUI — Object Viewer</title>
+  <link rel="stylesheet" href="widgets/themes.css">
+  <link rel="stylesheet" href="splitter/splitter.css">
+  <link rel="stylesheet" href="stacked/stacked.css">
+  <link rel="stylesheet" href="widgets/widgets.css">
+  <link rel="stylesheet" href="overlay/overlay.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--tsh-bg-workspace);
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Positioned 10px inset from top, right, bottom, left; adapts automatically on resize */
+    #hostDiv {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      width: auto;
+      height: auto;
+      border: 1px solid var(--tsh-border);
+      background-color: var(--tsh-bg-host);
+      box-sizing: border-box;
+    }
+
+    #viewDiv {
+      background-color: var(--tsh-bg-view);
+      position: relative;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="hostDiv"></div>
+
+  <!-- Core Splitter Engine (Option A) -->
+  <script src="splitter/config.js"></script>
+  <script src="splitter/core.js"></script>
+  <script src="splitter/ui.js"></script>
+
+  <!-- Stacked Layout Engine (Option B) -->
+  <script src="stacked/config.js"></script>
+  <script src="stacked/core.js"></script>
+  <script src="stacked/ui.js"></script>
+
+  <script src="overlay/config.js"></script> 
+  <script src="overlay/core.js"></script>
+
+  <!-- Hybrid Layout Bridge (Option C) -->
+  <script src="layoutBridge.js"></script>
+
+  <!-- Settings Store -->
+  <script src="widgets/settingsStore.js"></script>
+
+  <!-- Atomic Widget Primitives -->
+  <script src="widgets/primitives/textAreaWidget.js"></script>
+  <script src="widgets/primitives/listViewWidget.js"></script>
+  <script src="widgets/primitives/listViewCheckBoxWidget.js"></script>
+  <script src="widgets/primitives/tabViewWidget.js"></script>
+  <script src="widgets/primitives/tableWidget.js"></script>
+  <script src="widgets/primitives/toolBarWidget.js"></script>
+
+  <!-- Composite Widgets -->
+  <script src="widgets/composites/objBarWidget.js"></script>
+  <script src="widgets/composites/allSettingsWidget.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      window.TSH_SPLITTER_CONFIG.DEBUG_RANDOM_COLORS = false;
+
+      const store = window.TSH_SettingsStore;
+      const hostDiv = document.getElementById('hostDiv');
+      window.TSH_Splitter.init(hostDiv);
+
+      function applyRuntimeSettings(state) {
+        document.documentElement.setAttribute('data-tsh-theme', state.theme);
+        const splitterColor = getComputedStyle(document.documentElement)
+          .getPropertyValue('--tsh-splitter').trim();
+        window.TSH_SPLITTER_CONFIG.SPLITTER_COLOR = splitterColor || '#c8cfd6';
+
+        const m = `${state.hostMarginPx}px`;
+        hostDiv.style.top = m;
+        hostDiv.style.left = m;
+        hostDiv.style.right = m;
+        hostDiv.style.bottom = m;
+        hostDiv.style.borderWidth = `${state.hostBorderPx}px`;
+
+        window.TSH_SPLITTER_CONFIG.SPLITTER_THICKNESS_PX = state.splitterThicknessPx;
+        document.querySelectorAll('.tsh-splitter').forEach((s) => {
+          s.style.backgroundColor = window.TSH_SPLITTER_CONFIG.SPLITTER_COLOR;
+          const isHoriz = s.parentElement.classList.contains('tsh-split-horizontal');
+          if (isHoriz) {
+            s.style.width = `${state.splitterThicknessPx}px`;
+          } else {
+            s.style.height = `${state.splitterThicknessPx}px`;
+          }
+        });
+        window.TSH_Splitter.setButtonsVisible(hostDiv, state.showSplitterButtons);
+      }
+
+      // 1. Main Split: 15% leftDiv | 85% viewDiv
+      const [leftDiv, viewDiv] = window.TSH_Splitter.split(hostDiv, 'horizontal', 2, [15, 85]);
+      leftDiv.id = 'leftDiv';
+      viewDiv.id = 'viewDiv';
+
+      // Register viewDiv with LayoutBridge so floating windows can dock into it
+      window.TSH_LayoutBridge.registerTiledTarget(viewDiv);
+      window.TSH_LayoutBridge.registerStackedHost(viewDiv);
+
+      // 2. Left Sidebar TabView (Bottom-Left Unicode Icons: ☰ All | ⚙ Settings)
+      const leftTabView = window.TSH_Widgets.TabViewWidget.create({
+        position: 'bottom',
+        align: 'left',
+        tabs: [
+          { id: 'tab_all', label: '☰', active: true },
+          { id: 'tab_settings', label: '⚙' }
+        ]
+      });
+      leftDiv.appendChild(leftTabView.element);
+
+      // =========================================================
+      // TAB 1 (☰): Explorer (2% Source | 83% Object | 15% Props)
+      // =========================================================
+      const allPane = leftTabView.getPane('tab_all');
+      const [sourceDiv, objectDiv, propertiesDiv] = window.TSH_Splitter.split(
+        allPane,
+        'vertical',
+        3,
+        [2, 83, 15]
+      );
+      sourceDiv.id = 'sourceDiv';
+      objectDiv.id = 'objectDiv';
+      propertiesDiv.id = 'propertiesDiv';
+
+      const propsWidget = window.TSH_Widgets.TextAreaWidget.create({
+        text: 'Ready.\nSelect a source or object to inspect properties.'
+      });
+      propertiesDiv.appendChild(propsWidget.element);
+
+      const sourceWidget = window.TSH_Widgets.ListViewCheckBoxWidget.create({
+        multiSelect: store.get('multiSelectLists'),
+        items: [
+          { id: 'src_local', label: 'Local Scene', checked: true },
+          { id: 'src_cloud', label: 'Cloud Repository', checked: false },
+          { id: 'src_cache', label: 'Session Cache', checked: false }
+        ],
+        onCheckChange: (checked) => {
+          const names = checked.map((c) => c.label).join(', ') || 'None';
+          propsWidget.setText(`Active Sources (${checked.length}):\n${names}`);
+        }
+      });
+      sourceDiv.appendChild(sourceWidget.element);
+
+      let objectCounter = 4;
+      const initialObjects = [
+        { id: 'obj_1', label: 'Camera_Main', data: 'Type: PerspectiveCamera\nFOV: 60deg\nPos: [0, 5, 12]' },
+        { id: 'obj_2', label: 'Mesh_Terrain', data: 'Type: Mesh\nVertices: 65,536\nMaterial: PBR_Rock' },
+        { id: 'obj_3', label: 'Light_Directional', data: 'Type: SunLight\nIntensity: 2.4\nColor: #FFF4E0' }
+      ];
+
+      const objBarWidget = window.TSH_Widgets.ObjBarWidget.create({
+        multiSelect: store.get('multiSelectLists'),
+        items: initialObjects,
+        onSelectionChange: (selected) => {
+          if (selected.length === 0) {
+            propsWidget.setText('No object selected.');
+          } else if (selected.length === 1) {
+            propsWidget.setText(`Object: ${selected[0].label}\n${selected[0].data}`);
+          } else {
+            propsWidget.setText(`Selected (${selected.length}):\n` + selected.map((s) => `• ${s.label}`).join('\n'));
+          }
+        },
+        onAction: {
+          reload: (list) => {
+            list.setItems(initialObjects);
+            propsWidget.setText('Reloaded default object list.');
+          },
+          save: (list) => {
+            const count = list.getSelectedItems().length;
+            propsWidget.setText(`Saved state (${count} selected item(s)).`);
+          },
+          add: (list) => {
+            const id = `obj_${objectCounter++}`;
+            const created = list.addItem({
+              id,
+              label: `Entity_0${objectCounter - 1}`,
+              data: `Type: CustomNode\nID: ${id}\nCreated: ${new Date().toLocaleTimeString()}`
+            });
+            propsWidget.setText(`Added: ${created.label}`);
+          },
+          delete: (list) => {
+            if (store.get('confirmDelete') && !confirm('Delete selected object(s)?')) return;
+            const removed = list.removeSelected();
+            propsWidget.setText(
+              removed.length > 0
+                ? `Deleted ${removed.length} object(s).`
+                : 'Select one or more objects first to delete.'
+            );
+          }
+        }
+      });
+      objectDiv.appendChild(objBarWidget.element);
+
+      // =========================================================
+      // TAB 2 (⚙): Nested Settings TabView
+      // =========================================================
+      const settingsRootPane = leftTabView.getPane('tab_settings');
+      const settingsTabView = window.TSH_Widgets.TabViewWidget.create({
+        position: 'top',
+        align: 'left',
+        tabs: [
+          { id: 'set_general', label: '◈', active: true },
+          { id: 'set_ui', label: '◐' },
+          { id: 'set_all', label: '⊞' }
+        ]
+      });
+      settingsRootPane.appendChild(settingsTabView.element);
+
+      const formControlUpdaters = new Map();
+
+      function buildCategoryForm(containerPane, categoryName) {
+        const group = document.createElement('div');
+        group.className = 'tsh-w-settings-group';
+
+        const title = document.createElement('div');
+        title.className = 'tsh-w-label';
+        title.style.textTransform = 'uppercase';
+        title.textContent = `${categoryName} Settings`;
+        group.appendChild(title);
+
+        const items = store.getSchema().filter((s) => s.category === categoryName);
+        items.forEach((def) => {
+          const field = document.createElement('div');
+          field.className = def.type === 'boolean' ? 'tsh-w-field-row' : 'tsh-w-field';
+
+          const lbl = document.createElement('label');
+          lbl.className = 'tsh-w-label';
+          lbl.textContent = def.label;
+          field.appendChild(lbl);
+
+          let control;
+          if (def.type === 'select') {
+            control = document.createElement('select');
+            control.className = 'tsh-w-control';
+            def.options.forEach((opt) => {
+              const o = document.createElement('option');
+              o.value = opt;
+              o.textContent = opt.charAt(0).toUpperCase() + opt.slice(1);
+              control.appendChild(o);
+            });
+            control.value = store.get(def.key);
+            control.addEventListener('change', () => store.set(def.key, control.value, 'category_form'));
+            formControlUpdaters.set(def.key, (v) => { control.value = v; });
+          } else if (def.type === 'boolean') {
+            control = document.createElement('input');
+            control.type = 'checkbox';
+            control.checked = Boolean(store.get(def.key));
+            control.addEventListener('change', () => store.set(def.key, control.checked, 'category_form'));
+            formControlUpdaters.set(def.key, (v) => { control.checked = Boolean(v); });
+          } else {
+            control = document.createElement('input');
+            control.type = def.type === 'number' ? 'number' : 'text';
+            control.className = 'tsh-w-control';
+            if (def.min !== undefined) control.min = def.min;
+            if (def.max !== undefined) control.max = def.max;
+            control.value = store.get(def.key);
+            control.addEventListener('change', () => store.set(def.key, control.value, 'category_form'));
+            formControlUpdaters.set(def.key, (v) => { control.value = v; });
+          }
+
+          field.appendChild(control);
+          group.appendChild(field);
+        });
+
+        containerPane.appendChild(group);
+      }
+
+      buildCategoryForm(settingsTabView.getPane('set_general'), 'General');
+      buildCategoryForm(settingsTabView.getPane('set_ui'), 'UI');
+
+      const allSettingsWidget = window.TSH_Widgets.AllSettingsWidget.create(store);
+      settingsTabView.getPane('set_all').appendChild(allSettingsWidget.element);
+
+      store.subscribe((changedKey, newValue, fullState, source) => {
+        applyRuntimeSettings(fullState);
+
+        if (source !== 'category_form') {
+          if (changedKey === '*') {
+            formControlUpdaters.forEach((updater, key) => updater(fullState[key]));
+          } else if (formControlUpdaters.has(changedKey)) {
+            formControlUpdaters.get(changedKey)(newValue);
+          }
+        }
+      });
+
+      applyRuntimeSettings(store.getAll());
+
+      // =========================================================
+      // STACKED LAYOUT: Mount Floating Z-Order Layer in viewDiv
+      // =========================================================
+      window.TSH_Stacked.init(viewDiv);
+
+      // Floating Window 1: Render Layers Filter (ListViewCheckBoxWidget)
+      const layerFilterWidget = window.TSH_Widgets.ListViewCheckBoxWidget.create({
+        multiSelect: true,
+        items: [
+          { id: 'lyr_geo', label: 'Geometry Mesh', checked: true },
+          { id: 'lyr_wire', label: 'Wireframe Overlay', checked: true },
+          { id: 'lyr_gizmo', label: 'Transform Gizmos', checked: true },
+          { id: 'lyr_grid', label: 'World Grid', checked: false }
+        ],
+        onCheckChange: (checked) => {
+          consoleLogWidget.appendLine(`Visible Layers: ${checked.map((c) => c.label).join(', ') || 'None'}`);
+        }
+      });
+
+      window.TSH_Stacked.createWindow(viewDiv, {
+        id: 'win_layers',
+        title: 'Viewport Layers',
+        x: 32,
+        y: 28,
+        width: 260,
+        height: 200,
+        content: layerFilterWidget.element
+      });
+
+      // Floating Window 2: Diagnostics Console (TextAreaWidget)
+      const consoleLogWidget = window.TSH_Widgets.TextAreaWidget.create({
+        text: '[System] Stacked Layout initialized.\n[Hint] Drag the top-center ••• pill to move, or click it for Z-order & Dock options.'
+      });
+
+      window.TSH_Stacked.createWindow(viewDiv, {
+        id: 'win_console',
+        title: 'Console Output',
+        x: 180,
+        y: 160,
+        width: 380,
+        height: 190,
+        content: consoleLogWidget.element
+      });
+    })();
+  </script>
+</body>
+</html>

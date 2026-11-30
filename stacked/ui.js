@@ -1,0 +1,235 @@
+/**
+ * TSH-WebUI: Stacked Layout UI & Interaction Layer
+ * Full-header drag (with Shift-drag overlay docking), right-aligned ••• menu, and 8-way resize.
+ */
+(function (ns, cfg) {
+  'use strict';
+
+  let activeWinMenu = null;
+
+  function closeWinMenu() {
+    if (activeWinMenu) {
+      activeWinMenu.remove();
+      activeWinMenu = null;
+    }
+  }
+
+  document.addEventListener('pointerdown', (e) => {
+    if (activeWinMenu && !activeWinMenu.contains(e.target)) {
+      closeWinMenu();
+    }
+  });
+
+  function showWindowMenu(anchorEl, winEl) {
+    closeWinMenu();
+
+    const menu = document.createElement('div');
+    menu.className = 'tsh-context-menu';
+
+    const header = document.createElement('div');
+    header.className = 'tsh-menu-header';
+    header.textContent = winEl.querySelector('.tsh-win-title')?.textContent || 'Window Actions';
+    menu.appendChild(header);
+
+    const addOption = (label, onClick, isDanger = false) => {
+      const item = document.createElement('div');
+      item.className = 'tsh-menu-item' + (isDanger ? ' tsh-danger' : '');
+      item.textContent = label;
+      item.onclick = () => {
+        onClick();
+        closeWinMenu();
+      };
+      menu.appendChild(item);
+    };
+
+    const isMax = winEl.dataset.maximized === 'true';
+    addOption(isMax ? 'Restore Size' : 'Maximize Window', () => ns.toggleMaximize(winEl));
+    addOption('Bring to Front', () => ns.bringToFront(winEl));
+    addOption('Send to Back', () => ns.sendToBack(winEl));
+
+    // Recursive Tiled Splitting inside this Floating Window
+    if (window.TSH_Splitter) {
+      const divSplit = document.createElement('div');
+      divSplit.className = 'tsh-menu-divider';
+      menu.appendChild(divSplit);
+
+      addOption('Split Window Horizontally', () => ns.splitWindow(winEl, 'horizontal', 2));
+      addOption('Split Window Vertically', () => ns.splitWindow(winEl, 'vertical', 2));
+    }
+
+    // Bridge Docking Option
+    if (window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.dockWindowToTiled === 'function') {
+      const divDock = document.createElement('div');
+      divDock.className = 'tsh-menu-divider';
+      menu.appendChild(divDock);
+      addOption('Dock into Tiled Viewport', () => window.TSH_LayoutBridge.dockWindowToTiled(winEl));
+    }
+
+    const divClose = document.createElement('div');
+    divClose.className = 'tsh-menu-divider';
+    menu.appendChild(divClose);
+    addOption('Close Window', () => ns.closeWindow(winEl), true);
+
+    document.body.appendChild(menu);
+
+    const pillRect = anchorEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const left = Math.min(
+      window.innerWidth - menuRect.width - 8,
+      Math.max(8, pillRect.right - menuRect.width)
+    );
+    const top = Math.min(window.innerHeight - menuRect.height - 8, pillRect.bottom + 4);
+
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    activeWinMenu = menu;
+  }
+
+  ns._bindWindowEvents = function (winEl, pill, header) {
+    winEl.addEventListener('pointerdown', () => {
+      ns.bringToFront(winEl);
+    });
+
+    // Prevent background tiled panels from intercepting right-clicks inside floating windows
+    winEl.addEventListener('contextmenu', (e) => {
+      e.stopPropagation();
+    });
+
+    // Right-aligned ••• menu trigger
+    pill.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    pill.addEventListener('click', (e) => {
+      e.stopPropagation();
+      ns.bringToFront(winEl);
+      showWindowMenu(pill, winEl);
+    });
+
+    // Full-header drag (hold Shift while dragging to trigger Overlay Layer drop-zone docking)
+    header.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation();
+      e.preventDefault();
+      ns.bringToFront(winEl);
+      closeWinMenu();
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origLeft = parseFloat(winEl.style.left) || 0;
+      const origTop = parseFloat(winEl.style.top) || 0;
+      let moved = false;
+      let activeDropTarget = null;
+
+      header.setPointerCapture(e.pointerId);
+
+      function onMove(ev) {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 3) {
+          moved = true;
+          if (winEl.dataset.maximized === 'true') {
+            ns.toggleMaximize(winEl);
+          }
+        }
+        if (moved) {
+          ns.setBounds(winEl, { x: origLeft + dx, y: origTop + dy }, true);
+
+          // If Shift is held and LayoutBridge + Overlay are active, preview Tiled drop zones
+          if (ev.shiftKey && window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.previewDock === 'function') {
+            activeDropTarget = window.TSH_LayoutBridge.previewDock(winEl, ev.clientX, ev.clientY);
+          } else if (window.TSH_Overlay) {
+            window.TSH_Overlay.clear();
+            activeDropTarget = null;
+          }
+        }
+      }
+
+      function onUp(ev) {
+        header.releasePointerCapture(ev.pointerId);
+        header.removeEventListener('pointermove', onMove);
+        header.removeEventListener('pointerup', onUp);
+
+        if (window.TSH_Overlay) {
+          window.TSH_Overlay.clear();
+        }
+        if (activeDropTarget && window.TSH_LayoutBridge) {
+          window.TSH_LayoutBridge.executeDock(winEl, activeDropTarget);
+        }
+      }
+
+      header.addEventListener('pointermove', onMove);
+      header.addEventListener('pointerup', onUp);
+    });
+
+    header.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      showWindowMenu(pill, winEl);
+    });
+
+    header.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      ns.toggleMaximize(winEl);
+    });
+
+    // 8-Direction Resize Handles
+    winEl.querySelectorAll('.tsh-resizer').forEach((handle) => {
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || winEl.dataset.maximized === 'true') return;
+        e.stopPropagation();
+        e.preventDefault();
+        ns.bringToFront(winEl);
+
+        const dir = handle.dataset.resizeDir;
+        const startX = e.clientX;
+        const startY = e.clientY;
+        const startLeft = parseFloat(winEl.style.left) || 0;
+        const startTop = parseFloat(winEl.style.top) || 0;
+        const startW = parseFloat(winEl.style.width) || cfg.DEFAULT_WIDTH_PX;
+        const startH = parseFloat(winEl.style.height) || cfg.DEFAULT_HEIGHT_PX;
+
+        handle.setPointerCapture(e.pointerId);
+
+        function onResizeMove(ev) {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+
+          let nextX = startLeft;
+          let nextY = startTop;
+          let nextW = startW;
+          let nextH = startH;
+
+          if (dir.includes('e')) nextW = startW + dx;
+          if (dir.includes('s')) nextH = startH + dy;
+          if (dir.includes('w')) {
+            const possibleW = startW - dx;
+            if (possibleW >= cfg.MIN_WIDTH_PX) {
+              nextW = possibleW;
+              nextX = startLeft + dx;
+            }
+          }
+          if (dir.includes('n')) {
+            const possibleH = startH - dy;
+            if (possibleH >= cfg.MIN_HEIGHT_PX) {
+              nextH = possibleH;
+              nextY = startTop + dy;
+            }
+          }
+
+          ns.setBounds(winEl, { x: nextX, y: nextY, width: nextW, height: nextH }, true);
+        }
+
+        function onResizeUp(ev) {
+          handle.releasePointerCapture(ev.pointerId);
+          handle.removeEventListener('pointermove', onResizeMove);
+          handle.removeEventListener('pointerup', onResizeUp);
+        }
+
+        handle.addEventListener('pointermove', onResizeMove);
+        handle.addEventListener('pointerup', onResizeUp);
+      });
+    });
+  };
+
+})(window.TSH_Stacked, window.TSH_STACKED_CONFIG);
