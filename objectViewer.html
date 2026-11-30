@@ -7,8 +7,8 @@
   <link rel="stylesheet" href="widgets/themes.css">
   <link rel="stylesheet" href="splitter/splitter.css">
   <link rel="stylesheet" href="stacked/stacked.css">
-  <link rel="stylesheet" href="widgets/widgets.css">
   <link rel="stylesheet" href="overlay/overlay.css">
+  <link rel="stylesheet" href="widgets/widgets.css">
   <style>
     html, body {
       margin: 0;
@@ -20,7 +20,6 @@
       position: relative;
     }
 
-    /* Positioned 10px inset from top, right, bottom, left; adapts automatically on resize */
     #hostDiv {
       position: absolute;
       top: 10px;
@@ -54,11 +53,11 @@
   <script src="stacked/core.js"></script>
   <script src="stacked/ui.js"></script>
 
-  <script src="overlay/config.js"></script> 
+  <!-- Overlay Layer & Bridges (Option C) -->
+  <script src="overlay/config.js"></script>
   <script src="overlay/core.js"></script>
-
-  <!-- Hybrid Layout Bridge (Option C) -->
   <script src="layoutBridge.js"></script>
+  <script src="layoutInspector.js"></script>
 
   <!-- Settings Store -->
   <script src="widgets/settingsStore.js"></script>
@@ -70,9 +69,12 @@
   <script src="widgets/primitives/tabViewWidget.js"></script>
   <script src="widgets/primitives/tableWidget.js"></script>
   <script src="widgets/primitives/toolBarWidget.js"></script>
+  <script src="widgets/primitives/TreeView/treeViewWidget.js"></script>
+  <script src="widgets/primitives/treeViewAdapter.js"></script>
 
   <!-- Composite Widgets -->
   <script src="widgets/composites/objBarWidget.js"></script>
+  <script src="widgets/composites/treeBarWidget.js"></script>
   <script src="widgets/composites/allSettingsWidget.js"></script>
 
   <script>
@@ -116,7 +118,6 @@
       leftDiv.id = 'leftDiv';
       viewDiv.id = 'viewDiv';
 
-      // Register viewDiv with LayoutBridge so floating windows can dock into it
       window.TSH_LayoutBridge.registerTiledTarget(viewDiv);
       window.TSH_LayoutBridge.registerStackedHost(viewDiv);
 
@@ -132,7 +133,7 @@
       leftDiv.appendChild(leftTabView.element);
 
       // =========================================================
-      // TAB 1 (☰): Explorer (2% Source | 83% Object | 15% Props)
+      // TAB 1 (☰): Explorer (2% Source | 83% Object Tree | 15% Props)
       // =========================================================
       const allPane = leftTabView.getPane('tab_all');
       const [sourceDiv, objectDiv, propertiesDiv] = window.TSH_Splitter.split(
@@ -146,7 +147,7 @@
       propertiesDiv.id = 'propertiesDiv';
 
       const propsWidget = window.TSH_Widgets.TextAreaWidget.create({
-        text: 'Ready.\nSelect a source or object to inspect properties.'
+        text: 'Ready.\nClick any panel, window, or tree node to inspect.'
       });
       propertiesDiv.appendChild(propsWidget.element);
 
@@ -164,55 +165,32 @@
       });
       sourceDiv.appendChild(sourceWidget.element);
 
-      let objectCounter = 4;
-      const initialObjects = [
-        { id: 'obj_1', label: 'Camera_Main', data: 'Type: PerspectiveCamera\nFOV: 60deg\nPos: [0, 5, 12]' },
-        { id: 'obj_2', label: 'Mesh_Terrain', data: 'Type: Mesh\nVertices: 65,536\nMaterial: PBR_Rock' },
-        { id: 'obj_3', label: 'Light_Directional', data: 'Type: SunLight\nIntensity: 2.4\nColor: #FFF4E0' }
-      ];
+      // 3. Mount TreeBarWidget (replaces flat ListView with live hierarchy TreeView)
+      let winCounter = 3;
+      let inspectorHandle = null;
 
-      const objBarWidget = window.TSH_Widgets.ObjBarWidget.create({
-        multiSelect: store.get('multiSelectLists'),
-        items: initialObjects,
-        onSelectionChange: (selected) => {
-          if (selected.length === 0) {
-            propsWidget.setText('No object selected.');
-          } else if (selected.length === 1) {
-            propsWidget.setText(`Object: ${selected[0].label}\n${selected[0].data}`);
-          } else {
-            propsWidget.setText(`Selected (${selected.length}):\n` + selected.map((s) => `• ${s.label}`).join('\n'));
-          }
-        },
+      const treeBarWidget = window.TSH_Widgets.TreeBarWidget.create({
+        readOnly: true,
         onAction: {
-          reload: (list) => {
-            list.setItems(initialObjects);
-            propsWidget.setText('Reloaded default object list.');
+          refresh: () => {
+            if (inspectorHandle) inspectorHandle.refresh();
           },
-          save: (list) => {
-            const count = list.getSelectedItems().length;
-            propsWidget.setText(`Saved state (${count} selected item(s)).`);
-          },
-          add: (list) => {
-            const id = `obj_${objectCounter++}`;
-            const created = list.addItem({
-              id,
-              label: `Entity_0${objectCounter - 1}`,
-              data: `Type: CustomNode\nID: ${id}\nCreated: ${new Date().toLocaleTimeString()}`
+          addWin: () => {
+            const idx = winCounter++;
+            const note = window.TSH_Widgets.TextAreaWidget.create({
+              text: `Floating Window #${idx}\nDrag header to move • Hold Shift+Drag to dock into Tiled Panel.`
             });
-            propsWidget.setText(`Added: ${created.label}`);
-          },
-          delete: (list) => {
-            if (store.get('confirmDelete') && !confirm('Delete selected object(s)?')) return;
-            const removed = list.removeSelected();
-            propsWidget.setText(
-              removed.length > 0
-                ? `Deleted ${removed.length} object(s).`
-                : 'Select one or more objects first to delete.'
-            );
+            window.TSH_Stacked.createWindow(viewDiv, {
+              id: `win_custom_${idx}`,
+              title: `Panel_Win_0${idx}`,
+              width: 280,
+              height: 170,
+              content: note.element
+            });
           }
         }
       });
-      objectDiv.appendChild(objBarWidget.element);
+      objectDiv.appendChild(treeBarWidget.element);
 
       // =========================================================
       // TAB 2 (⚙): Nested Settings TabView
@@ -309,11 +287,10 @@
       applyRuntimeSettings(store.getAll());
 
       // =========================================================
-      // STACKED LAYOUT: Mount Floating Z-Order Layer in viewDiv
+      // STACKED LAYOUT: Sample Floating Windows in viewDiv
       // =========================================================
       window.TSH_Stacked.init(viewDiv);
 
-      // Floating Window 1: Render Layers Filter (ListViewCheckBoxWidget)
       const layerFilterWidget = window.TSH_Widgets.ListViewCheckBoxWidget.create({
         multiSelect: true,
         items: [
@@ -337,9 +314,8 @@
         content: layerFilterWidget.element
       });
 
-      // Floating Window 2: Diagnostics Console (TextAreaWidget)
       const consoleLogWidget = window.TSH_Widgets.TextAreaWidget.create({
-        text: '[System] Stacked Layout initialized.\n[Hint] Drag the top-center ••• pill to move, or click it for Z-order & Dock options.'
+        text: '[System] Stacked Layout + TreeView Inspector ready.\n[Hint] Click any window or split panel to locate it in the left hierarchy tree.'
       });
 
       window.TSH_Stacked.createWindow(viewDiv, {
@@ -350,6 +326,29 @@
         width: 380,
         height: 190,
         content: consoleLogWidget.element
+      });
+
+      // =========================================================
+      // ATTACH BIDIRECTIONAL LAYOUT INSPECTOR
+      // =========================================================
+      inspectorHandle = window.TSH_LayoutInspector.attach(hostDiv, treeBarWidget.treeView, {
+        onInspect: (node, el) => {
+          const rect = el.getBoundingClientRect();
+          const role = el.dataset.tshRole || node.meta?.type || 'element';
+          const info = [
+            `Node: ${node.label}`,
+            `ID: ${node.id}`,
+            `Role: ${role}`,
+            `Bounds: ${Math.round(rect.width)}×${Math.round(rect.height)} px`
+          ];
+          if (el.dataset.tshRatio) {
+            info.push(`Split Ratio: ${parseFloat(el.dataset.tshRatio).toFixed(1)}%`);
+          }
+          if (role === 'float-window') {
+            info.push(`Z-Index: ${el.style.zIndex || 'auto'}`);
+          }
+          propsWidget.setText(info.join('\n'));
+        }
       });
     })();
   </script>

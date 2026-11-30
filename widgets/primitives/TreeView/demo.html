@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>TreeView Component & Live DOM Sync Demo</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f6f8fa;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+      height: 100vh;
+      box-sizing: border-box;
+    }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+    h3 { margin: 0; font-size: 15px; color: #24292f; }
+    #tree-container {
+      flex: 1;
+      --tv-indent: 20px;
+      --tv-selected-bg: #ddf4ff;
+    }
+    #sandbox {
+      flex: 1;
+      background: #ffffff;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 16px;
+      overflow: auto;
+    }
+    #sandbox header, #sandbox section, #sandbox footer, #sandbox div {
+      border: 1px dashed #8c959f;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 4px;
+    }
+    #log {
+      height: 110px;
+      background: #1f2328;
+      color: #7ee787;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 8px;
+      border-radius: 6px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Left Panel: Encapsulated TreeView -->
+  <div class="panel">
+    <h3>1. TreeView Inspector (Right-click or Drag & Drop)</h3>
+    <div id="tree-container"></div>
+    <div id="log">Event log ready...</div>
+  </div>
+
+  <!-- Right Panel: Live Target DOM -->
+  <div class="panel">
+    <h3>2. Live Target DOM Sandbox (Updates in real-time)</h3>
+    <div id="sandbox">
+      <header id="main-header" class="top-bar">
+        <h1>Page Title</h1>
+        <nav class="nav-links">
+          <a href="#">Home</a>
+          <a href="#">About</a>
+        </nav>
+      </header>
+      <section id="content">
+        <article class="post">
+          <h2>Article Heading</h2>
+          <p>First paragraph of content.</p>
+          <p>Second paragraph of content.</p>
+        </article>
+      </section>
+      <footer id="footer">Copyright 2026</footer>
+    </div>
+  </div>
+
+  <!-- Standard scripts work directly over file:// without CORS errors -->
+  <script src="treeViewWidget.js"></script>
+  <script src="dom-adapter.js"></script>
+  <script>
+    const sandbox = document.getElementById('sandbox');
+    const logEl = document.getElementById('log');
+
+    function writeLog(msg) {
+      const line = document.createElement('div');
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      logEl.prepend(line);
+    }
+
+    const adapter = new DOMTreeAdapter(sandbox);
+    const initialTreeData = [adapter.toTreeData()];
+
+    const tree = new TreeView('#tree-container', {
+      data: initialTreeData,
+      ...adapter.createSyncHandlers((action, el) => {
+        writeLog(`DOM synced -> action: "${action}" on <${el.tagName.toLowerCase()}>`);
+      })
+    });
+  </script>
+</body>
+</html>
