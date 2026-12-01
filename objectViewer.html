@@ -58,6 +58,7 @@
   <script src="overlay/core.js"></script>
   <script src="layoutBridge.js"></script>
   <script src="layoutInspector.js"></script>
+  <script src="layoutSerializer.js"></script>
 
   <!-- Settings Store -->
   <script src="widgets/settingsStore.js"></script>
@@ -77,6 +78,8 @@
   <script src="widgets/composites/treeBarWidget.js"></script>
   <script src="widgets/composites/allSettingsWidget.js"></script>
 
+  <script src="widgets/catalog/widgetCatalog.js"></script>
+
   <script>
     (function () {
       'use strict';
@@ -86,6 +89,17 @@
       const store = window.TSH_SettingsStore;
       const hostDiv = document.getElementById('hostDiv');
       window.TSH_Splitter.init(hostDiv);
+
+      // 1. Main Split: 15% leftDiv | 85% viewDiv
+      const [leftDiv, viewDiv] = window.TSH_Splitter.split(hostDiv, 'horizontal', 2, [15, 85]);
+      leftDiv.id = 'leftDiv';
+      viewDiv.id = 'viewDiv';
+
+      // Mount Stacked Layer on hostDiv so floating windows span the full workspace
+      let currentStackedHost = hostDiv;
+      window.TSH_Stacked.init(hostDiv);
+      window.TSH_LayoutBridge.registerTiledTarget(viewDiv);
+      window.TSH_LayoutBridge.registerStackedHost(hostDiv);
 
       function applyRuntimeSettings(state) {
         document.documentElement.setAttribute('data-tsh-theme', state.theme);
@@ -100,6 +114,14 @@
         hostDiv.style.bottom = m;
         hostDiv.style.borderWidth = `${state.hostBorderPx}px`;
 
+        window.TSH_STACKED_CONFIG.MIN_VISIBLE_PERCENT = state.windowMinVisiblePct;
+        const targetStackedHost = state.windowScope === 'viewDiv' ? viewDiv : hostDiv;
+        if (currentStackedHost && currentStackedHost !== targetStackedHost) {
+          window.TSH_Stacked.moveLayerToHost(currentStackedHost, targetStackedHost);
+          window.TSH_LayoutBridge.registerStackedHost(targetStackedHost);
+          currentStackedHost = targetStackedHost;
+        }
+
         window.TSH_SPLITTER_CONFIG.SPLITTER_THICKNESS_PX = state.splitterThicknessPx;
         document.querySelectorAll('.tsh-splitter').forEach((s) => {
           s.style.backgroundColor = window.TSH_SPLITTER_CONFIG.SPLITTER_COLOR;
@@ -112,14 +134,6 @@
         });
         window.TSH_Splitter.setButtonsVisible(hostDiv, state.showSplitterButtons);
       }
-
-      // 1. Main Split: 15% leftDiv | 85% viewDiv
-      const [leftDiv, viewDiv] = window.TSH_Splitter.split(hostDiv, 'horizontal', 2, [15, 85]);
-      leftDiv.id = 'leftDiv';
-      viewDiv.id = 'viewDiv';
-
-      window.TSH_LayoutBridge.registerTiledTarget(viewDiv);
-      window.TSH_LayoutBridge.registerStackedHost(viewDiv);
 
       // 2. Left Sidebar TabView (Bottom-Left Unicode Icons: ☰ All | ⚙ Settings)
       const leftTabView = window.TSH_Widgets.TabViewWidget.create({
@@ -170,7 +184,7 @@
       let inspectorHandle = null;
 
       const treeBarWidget = window.TSH_Widgets.TreeBarWidget.create({
-        readOnly: true,
+        readOnly: false,
         onAction: {
           refresh: () => {
             if (inspectorHandle) inspectorHandle.refresh();
@@ -180,9 +194,11 @@
             const note = window.TSH_Widgets.TextAreaWidget.create({
               text: `Floating Window #${idx}\nDrag header to move • Hold Shift+Drag to dock into Tiled Panel.`
             });
-            window.TSH_Stacked.createWindow(viewDiv, {
+            window.TSH_Stacked.createWindow(currentStackedHost, {
               id: `win_custom_${idx}`,
               title: `Panel_Win_0${idx}`,
+              x: 320 + (idx % 5) * 24,
+              y: 60 + (idx % 5) * 24,
               width: 280,
               height: 170,
               content: note.element
@@ -202,6 +218,7 @@
         tabs: [
           { id: 'set_general', label: '◈', active: true },
           { id: 'set_ui', label: '◐' },
+          { id: 'set_hotkeys', label: '⌨' },
           { id: 'set_all', label: '⊞' }
         ]
       });
@@ -269,6 +286,23 @@
       buildCategoryForm(settingsTabView.getPane('set_general'), 'General');
       buildCategoryForm(settingsTabView.getPane('set_ui'), 'UI');
 
+      const hotkeysPane = settingsTabView.getPane('set_hotkeys');
+      buildCategoryForm(hotkeysPane, 'Hotkeys');
+
+      if (typeof store.exportToFile === 'function') {
+        const exportGroup = document.createElement('div');
+        exportGroup.className = 'tsh-w-settings-group';
+
+        const btnExportHotkeys = document.createElement('button');
+        btnExportHotkeys.type = 'button';
+        btnExportHotkeys.className = 'tsh-w-btn';
+        btnExportHotkeys.textContent = 'Export Hotkeys Only';
+        btnExportHotkeys.addEventListener('click', () => store.exportToFile('Hotkeys'));
+
+        exportGroup.appendChild(btnExportHotkeys);
+        hotkeysPane.appendChild(exportGroup);
+      }
+
       const allSettingsWidget = window.TSH_Widgets.AllSettingsWidget.create(store);
       settingsTabView.getPane('set_all').appendChild(allSettingsWidget.element);
 
@@ -287,45 +321,34 @@
       applyRuntimeSettings(store.getAll());
 
       // =========================================================
-      // STACKED LAYOUT: Sample Floating Windows in viewDiv
+      // STACKED LAYOUT: Initial Floating Windows on hostDiv
       // =========================================================
-      window.TSH_Stacked.init(viewDiv);
+      const controlsInstance = window.TSH_WidgetCatalog
+        ? window.TSH_WidgetCatalog.createInstance('form_html5_controls')
+        : null;
 
-      const layerFilterWidget = window.TSH_Widgets.ListViewCheckBoxWidget.create({
-        multiSelect: true,
-        items: [
-          { id: 'lyr_geo', label: 'Geometry Mesh', checked: true },
-          { id: 'lyr_wire', label: 'Wireframe Overlay', checked: true },
-          { id: 'lyr_gizmo', label: 'Transform Gizmos', checked: true },
-          { id: 'lyr_grid', label: 'World Grid', checked: false }
-        ],
-        onCheckChange: (checked) => {
-          consoleLogWidget.appendLine(`Visible Layers: ${checked.map((c) => c.label).join(', ') || 'None'}`);
-        }
+      window.TSH_Stacked.createWindow(hostDiv, {
+        id: 'win_controls',
+        title: controlsInstance ? controlsInstance.name : 'HTML5 Controls',
+        x: 280,
+        y: 40,
+        width: 320,
+        height: 260,
+        content: controlsInstance ? controlsInstance.element : 'Controls Form'
       });
 
-      window.TSH_Stacked.createWindow(viewDiv, {
-        id: 'win_layers',
-        title: 'Viewport Layers',
-        x: 32,
-        y: 28,
-        width: 260,
-        height: 200,
-        content: layerFilterWidget.element
-      });
+      const consoleInstance = window.TSH_WidgetCatalog
+        ? window.TSH_WidgetCatalog.createInstance('prim_text_console')
+        : null;
 
-      const consoleLogWidget = window.TSH_Widgets.TextAreaWidget.create({
-        text: '[System] Stacked Layout + TreeView Inspector ready.\n[Hint] Click any window or split panel to locate it in the left hierarchy tree.'
-      });
-
-      window.TSH_Stacked.createWindow(viewDiv, {
+      window.TSH_Stacked.createWindow(hostDiv, {
         id: 'win_console',
-        title: 'Console Output',
-        x: 180,
-        y: 160,
+        title: consoleInstance ? consoleInstance.name : 'Console Output',
+        x: 420,
+        y: 220,
         width: 380,
-        height: 190,
-        content: consoleLogWidget.element
+        height: 200,
+        content: consoleInstance ? consoleInstance.element : '[System] Stacked Layout + TreeView Inspector ready.'
       });
 
       // =========================================================

@@ -31,6 +31,41 @@
   }
 
   /**
+   * Synchronizes empty-state class (.tsh-is-empty) and ensures leaf panels
+   * contain a .tsh-tiled-overlay-bar title element.
+   */
+  ns._syncPanelEmptyState = function (panel) {
+    if (!(panel instanceof HTMLElement) || !panel.classList.contains('tsh-panel')) return;
+
+    const isSplit =
+      panel.classList.contains('tsh-split-horizontal') ||
+      panel.classList.contains('tsh-split-vertical');
+
+    if (isSplit) {
+      panel.classList.remove('tsh-is-empty');
+      return;
+    }
+
+    // Ensure overlay title bar exists on leaf panels
+    let bar = panel.querySelector(':scope > .tsh-tiled-overlay-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'tsh-tiled-overlay-bar';
+      bar.textContent = panel.id || 'Tiled Panel';
+      panel.appendChild(bar);
+      if (typeof ns._bindTiledOverlayBar === 'function') {
+        ns._bindTiledOverlayBar(panel, bar);
+      }
+    }
+
+    // Panel is empty if it has no children other than .tsh-tiled-overlay-bar or .tsh-stacked-layer
+    const meaningfulChildren = Array.from(panel.children).filter(
+      (c) => !c.classList.contains('tsh-tiled-overlay-bar') && c.dataset.tshRole !== 'stacked-layer'
+    );
+    panel.classList.toggle('tsh-is-empty', meaningfulChildren.length === 0);
+  };
+
+  /**
    * Computes exact available internal content size along the split axis,
    * subtracting parent padding, all splitter thicknesses, and child margins.
    */
@@ -94,6 +129,43 @@
     hostDiv.classList.add('tsh-host', 'tsh-panel');
     hostDiv.dataset.tshRole = 'host';
     applyPanelDebugStyle(hostDiv);
+
+    ns._syncPanelEmptyState(hostDiv);
+
+    if (!hostDiv._tshEmptyStateObserver) {
+      const observer = new MutationObserver((mutations) => {
+        const panelsToSync = new Set();
+
+        mutations.forEach((mutation) => {
+          const changedNodes = [...mutation.addedNodes, ...mutation.removedNodes];
+          const hasMeaningfulChange = changedNodes.some(
+            (node) => !(node instanceof HTMLElement) || !node.classList.contains('tsh-tiled-overlay-bar')
+          );
+
+          if (!hasMeaningfulChange) return;
+
+          if (mutation.target instanceof HTMLElement) {
+            const panel = mutation.target.closest('.tsh-panel');
+            if (panel) panelsToSync.add(panel);
+          }
+
+          mutation.addedNodes.forEach((node) => {
+            if (node instanceof HTMLElement) {
+              if (node.classList.contains('tsh-panel')) {
+                panelsToSync.add(node);
+              }
+              node.querySelectorAll('.tsh-panel').forEach((subPanel) => panelsToSync.add(subPanel));
+            }
+          });
+        });
+
+        panelsToSync.forEach((panel) => ns._syncPanelEmptyState(panel));
+      });
+
+      observer.observe(hostDiv, { childList: true, subtree: true });
+      hostDiv._tshEmptyStateObserver = observer;
+    }
+
     return hostDiv;
   };
 
@@ -219,6 +291,7 @@
         existingWrapper.appendChild(targetPanel.firstChild);
       }
       items[0].appendChild(existingWrapper);
+      ns._syncPanelEmptyState(existingWrapper);
     } else {
       targetPanel.innerHTML = '';
     }
@@ -231,6 +304,7 @@
     items.forEach((panel, idx) => {
       panel.dataset.tshRatio = ratios[idx].toFixed(6);
       targetPanel.appendChild(panel);
+      ns._syncPanelEmptyState(panel);
 
       if (idx < items.length - 1) {
         const splitter = ns._createSplitterElement(orientation);
@@ -239,6 +313,7 @@
     });
 
     ns._applyPanelRatios(items);
+    ns._syncPanelEmptyState(targetPanel);
     return items;
   };
 
@@ -392,6 +467,8 @@
           .filter((c) => c.dataset.tshRole === 'panel');
         ns._applyPanelRatios(parentSiblings);
       }
+
+      ns._syncPanelEmptyState(parent);
       return true;
     }
 
@@ -402,6 +479,7 @@
       ns._applyPanelRatios(remainingPanels);
     }
 
+    ns._syncPanelEmptyState(parent);
     return true;
   };
 

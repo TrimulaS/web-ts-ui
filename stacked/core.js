@@ -65,7 +65,6 @@
           const rw = parseFloat(winEl.dataset.ratioW) || 0.3;
           const rh = parseFloat(winEl.dataset.ratioH) || 0.3;
 
-          // Apply clamped pixels WITHOUT overwriting the stored normalized ratios
           ns.setBounds(winEl, {
             x: Math.round(rx * hostW),
             y: Math.round(ry * hostH),
@@ -83,8 +82,8 @@
   };
 
   /**
-   * Clamps and applies window position & dimensions inside hostDiv bounds.
-   * When updateRatios is true (user drag/resize), records normalized proportions.
+   * Clamps and applies window position & dimensions inside hostDiv bounds,
+   * allowing windows to slide off-edge until only MIN_VISIBLE_PERCENT remains visible.
    */
   ns.setBounds = function (winEl, bounds, updateRatios = true) {
     const layerEl = winEl.parentElement;
@@ -99,8 +98,20 @@
 
     w = Math.max(cfg.MIN_WIDTH_PX, Math.min(w, hostW));
     h = Math.max(cfg.MIN_HEIGHT_PX, Math.min(h, hostH));
-    x = Math.max(0, Math.min(x, Math.max(0, hostW - w)));
-    y = Math.max(0, Math.min(y, Math.max(0, hostH - h)));
+
+    // Keep at least MIN_VISIBLE_PERCENT of the window (and at least 18px) inside host bounds
+    const keepPct = Math.max(1, Math.min(100, Number(cfg.MIN_VISIBLE_PERCENT) || 5)) / 100;
+    const minKeepX = Math.max(18, Math.round(w * keepPct));
+    const minKeepY = Math.max(18, Math.round(h * keepPct));
+
+    const minX = -(w - minKeepX);
+    const maxX = hostW - minKeepX;
+    // Keep top header accessible (y >= 0) so user can always grab the title bar back
+    const minY = 0;
+    const maxY = hostH - minKeepY;
+
+    x = Math.max(minX, Math.min(x, maxX));
+    y = Math.max(minY, Math.min(y, maxY));
 
     winEl.style.left = `${x}px`;
     winEl.style.top = `${y}px`;
@@ -113,6 +124,39 @@
       winEl.dataset.ratioW = (w / hostW).toFixed(6);
       winEl.dataset.ratioH = (h / hostH).toFixed(6);
     }
+  };
+
+  /**
+   * Reparents all floating windows from oldHostDiv to newHostDiv (e.g. viewDiv <-> hostDiv)
+   * while preserving their visual screen coordinates.
+   */
+  ns.moveLayerToHost = function (oldHostDiv, newHostDiv) {
+    if (!oldHostDiv || !newHostDiv || oldHostDiv === newHostDiv) return;
+    const oldCtx = getHostContext(oldHostDiv);
+    if (!oldCtx) return;
+
+    ns.init(newHostDiv);
+    const newCtx = getHostContext(newHostDiv);
+    const newRect = newHostDiv.getBoundingClientRect();
+
+    const windowsToMove = [...oldCtx.windows];
+    windowsToMove.forEach((winEl) => {
+      const winRect = winEl.getBoundingClientRect();
+      const idx = oldCtx.windows.indexOf(winEl);
+      if (idx !== -1) oldCtx.windows.splice(idx, 1);
+
+      newCtx.layerEl.appendChild(winEl);
+      newCtx.windows.push(winEl);
+
+      ns.setBounds(winEl, {
+        x: Math.round(winRect.left - newRect.left),
+        y: Math.round(winRect.top - newRect.top),
+        width: Math.round(winRect.width),
+        height: Math.round(winRect.height)
+      }, true);
+    });
+
+    syncZIndices(newCtx);
   };
 
   /**
@@ -153,13 +197,7 @@
     titleEl.className = 'tsh-win-title';
     titleEl.textContent = options.title || winId;
 
-    const pill = document.createElement('div');
-    pill.className = 'tsh-win-pill';
-    pill.textContent = '•••';
-    pill.title = 'Window Actions (Split, Dock, Z-Order, Close)';
-
     header.appendChild(titleEl);
-    header.appendChild(pill);
 
     const body = document.createElement('div');
     body.className = 'tsh-win-body';
@@ -168,6 +206,12 @@
     } else if (typeof options.content === 'string') {
       body.innerHTML = options.content;
     }
+
+    const syncBodyEmpty = () => {
+      body.classList.toggle('tsh-is-empty', body.childNodes.length === 0);
+    };
+    syncBodyEmpty();
+    new MutationObserver(syncBodyEmpty).observe(body, { childList: true });
 
     winEl.appendChild(header);
     winEl.appendChild(body);
@@ -191,7 +235,7 @@
     }, true);
 
     if (typeof ns._bindWindowEvents === 'function') {
-      ns._bindWindowEvents(winEl, pill, header);
+      ns._bindWindowEvents(winEl, header);
     }
 
     ns.bringToFront(winEl);

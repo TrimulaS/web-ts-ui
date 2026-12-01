@@ -1,4 +1,46 @@
 
+# TSH-WebUI — Modular Tiled & Stacked Workspace Framework
+
+A zero-dependency, local-first (`file://` compatible) UI layout and widget framework built with Vanilla JavaScript, CSS Flexbox, and Shadow DOM.
+
+---
+
+## 1. Core Architectural Concept
+
+TSH-WebUI separates **Spatial Layout Engines** from **Atomic UI Widgets**, allowing any module or widget to be embedded standalone in external projects or composed together into a full recursive desktop-style workspace.
+
+```text
++-----------------------------------------------------------------------------+
+|  OVERLAY LAYER (overlay/) — Non-interactive visual feedback (Z: 9000)       |
+|  Draws 5-zone drop targets [Left | Right | Top | Bottom | Center] on drag   |
++-----------------------------------------------------------------------------+
+      |
+      v  (Coordinates transitions via layoutBridge.js & layoutInspector.js)
++-----------------------------------------------------------------------------+
+|  STACKED LAYOUT (stacked/) — Floating Z-Order Windows (Z: 100+)             |
+|                                                                             |
+|    +--------------------------+       +------------------------------+      |
+|    | Viewport Layers      ••• |       | Console Output           ••• |      |
+|    |--------------------------|       |------------------------------|      |
+|    | [x] Geometry Mesh        |       | [System] Ready...            |      |
+|    | [x] Wireframe Overlay    |       |                              |      |
+|    +--------------------------+       +------------------------------+      |
++-----------------------------------------------------------------------------+
+      |
+      v  (Floats over or docks inside any Tiled Panel)
++-----------------------------------------------------------------------------+
+|  TILED LAYOUT (splitter/) — Recursive Proportional Flexbox Tree             |
+|                                                                             |
+|  +---------------+---+---------------------------------------------------+  |
+|  | Source (2%)   |   |                                                   |  |
+|  +---------------+   |                                                   |  |
+|  | Object Tree   | S |                 viewDiv (85%)                     |  |
+|  | (83%)         | P |   (Can be split H/V recursively or host floating  |  |
+|  |               | L |    windows independently)                         |  |
+|  +---------------+ I |                                                   |  |
+|  | Props (15%)   | T |                                                   |  |
+|  +---------------+---+---------------------------------------------------+  |
++-----------------------------------------------------------------------------+
 1. is it good idea to write rules for project and AI LLM writing code with such way? correct this document structure if you see the better way to describe application 
 
 2. Check this first step (Module Splitter) to sustainability and non contradiction, fill and add if it is missed

@@ -32,14 +32,14 @@
   border-radius: 0;
 }
 
-/* Universal Top-Center Pill Handle */
+/* Window Header Bar (Full-width drag + right-click menu; no redundant button) */
 .tsh-win-header {
   flex: 0 0 22px;
   height: 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px 0 8px;
+  padding: 0 8px;
   position: relative;
   background-color: var(--tsh-bg-toolbar, #333333);
   border-bottom: 1px solid var(--tsh-border, #3c3c3c);
@@ -55,13 +55,12 @@
 .tsh-win-title {
   font-size: 11px;
   font-weight: 600;
-  color: var(--tsh-text-muted, #888888);
+  color: var(--tsh-text-primary, #d4d4d4);
   pointer-events: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   flex: 1 1 auto;
-  padding-right: 8px;
 }
 
 .tsh-win-pill {
@@ -111,3 +110,11 @@
 .tsh-resizer-ne { top: -4px; right: -4px; width: 10px; height: 10px; cursor: nesw-resize; }
 .tsh-resizer-sw { bottom: -4px; left: -4px; width: 10px; height: 10px; cursor: nesw-resize; }
 .tsh-resizer-se { bottom: -4px; right: -4px; width: 10px; height: 10px; cursor: nwse-resize; }
+
+/* Empty Floating Window Frosted Grid Pattern (auto-removed when content is mounted) */
+.tsh-win-body.tsh-is-empty {
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.12) 100%),
+    radial-gradient(rgba(128, 128, 128, 0.22) 1px, transparent 1px);
+  background-size: 100% 100%, 12px 12px;
+}

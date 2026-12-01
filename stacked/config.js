@@ -9,7 +9,7 @@ window.TSH_STACKED_CONFIG = {
   MIN_WIDTH_PX: 140,
   MIN_HEIGHT_PX: 90,
   CASCADE_OFFSET_PX: 26,
-  SNAP_MARGIN_PX: 0,
+  MIN_VISIBLE_PERCENT: 5, // Allows shoving window past host borders leaving 5% visible
   DEBUG_LOG_ERRORS: true
 };
 

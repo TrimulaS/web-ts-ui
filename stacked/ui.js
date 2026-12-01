@@ -1,6 +1,6 @@
 /**
  * TSH-WebUI: Stacked Layout UI & Interaction Layer
- * Full-header drag (with Shift-drag overlay docking), right-aligned ••• menu, and 8-way resize.
+ * Full-header drag (with configurable modifier overlay docking), header RMB context menu, and 8-way resize.
  */
 (function (ns, cfg) {
   'use strict';
@@ -20,15 +20,40 @@
     }
   });
 
-  function showWindowMenu(anchorEl, winEl) {
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeWinMenu();
+    }
+  });
+
+  /**
+   * Checks whether the configured dock modifier key (default: 'Shift') is pressed on the pointer event.
+   */
+  function isDockModifierPressed(ev) {
+    const mod = (window.TSH_SettingsStore && window.TSH_SettingsStore.get('hotkeyDockModifier')) || 'Shift';
+    switch (mod) {
+      case 'Control':
+      case 'Ctrl':
+        return ev.ctrlKey;
+      case 'Alt':
+        return ev.altKey;
+      case 'Meta':
+        return ev.metaKey;
+      case 'Shift':
+      default:
+        return ev.shiftKey;
+    }
+  }
+
+  function showWindowMenu(x, y, winEl) {
     closeWinMenu();
 
     const menu = document.createElement('div');
     menu.className = 'tsh-context-menu';
 
     const header = document.createElement('div');
-    header.className = 'tsh-menu-header';
-    header.textContent = winEl.querySelector('.tsh-win-title')?.textContent || 'Window Actions';
+    header.className = 'tsh-menu-header tsh-badge-stacked';
+    header.textContent = 'STACKED LAYER';
     menu.appendChild(header);
 
     const addOption = (label, onClick, isDanger = false) => {
@@ -57,6 +82,59 @@
       addOption('Split Window Vertically', () => ns.splitWindow(winEl, 'vertical', 2));
     }
 
+    // Sliding Catalog Submenu (Mount Content ▸)
+    if (window.TSH_WidgetCatalog) {
+      const divCat = document.createElement('div');
+      divCat.className = 'tsh-menu-divider';
+      menu.appendChild(divCat);
+
+      const mountItem = document.createElement('div');
+      mountItem.className = 'tsh-menu-item tsh-menu-has-sub';
+      mountItem.innerHTML = '<span>Mount Content</span><span>▸</span>';
+
+      const sub1 = document.createElement('div');
+      sub1.className = 'tsh-submenu';
+
+      window.TSH_WidgetCatalog.getGrouped().forEach((group) => {
+        const catItem = document.createElement('div');
+        catItem.className = 'tsh-menu-item tsh-menu-has-sub';
+        catItem.innerHTML = `<span>${group.label}</span><span>▸</span>`;
+
+        const sub2 = document.createElement('div');
+        sub2.className = 'tsh-submenu';
+
+        group.items.forEach((tpl) => {
+          const leafItem = document.createElement('div');
+          leafItem.className = 'tsh-menu-item';
+          leafItem.textContent = tpl.name;
+          leafItem.onclick = (ev) => {
+            ev.stopPropagation();
+            const body = winEl.querySelector('.tsh-win-body');
+            if (body) {
+              body.classList.remove('tsh-host', 'tsh-panel', 'tsh-split-horizontal', 'tsh-split-vertical');
+              delete body.dataset.tshRole;
+              body.style.backgroundColor = '';
+              body.innerHTML = '';
+
+              const inst = window.TSH_WidgetCatalog.createInstance(tpl.id);
+              body.appendChild(inst.element);
+
+              const titleEl = winEl.querySelector('.tsh-win-title');
+              if (titleEl) titleEl.textContent = tpl.name;
+            }
+            closeWinMenu();
+          };
+          sub2.appendChild(leafItem);
+        });
+
+        catItem.appendChild(sub2);
+        sub1.appendChild(catItem);
+      });
+
+      mountItem.appendChild(sub1);
+      menu.appendChild(mountItem);
+    }
+
     // Bridge Docking Option
     if (window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.dockWindowToTiled === 'function') {
       const divDock = document.createElement('div');
@@ -72,20 +150,16 @@
 
     document.body.appendChild(menu);
 
-    const pillRect = anchorEl.getBoundingClientRect();
     const menuRect = menu.getBoundingClientRect();
-    const left = Math.min(
-      window.innerWidth - menuRect.width - 8,
-      Math.max(8, pillRect.right - menuRect.width)
-    );
-    const top = Math.min(window.innerHeight - menuRect.height - 8, pillRect.bottom + 4);
+    const left = Math.min(window.innerWidth - menuRect.width - 8, Math.max(8, x));
+    const top = Math.min(window.innerHeight - menuRect.height - 8, Math.max(8, y));
 
     menu.style.left = `${left}px`;
     menu.style.top = `${top}px`;
     activeWinMenu = menu;
   }
 
-  ns._bindWindowEvents = function (winEl, pill, header) {
+  ns._bindWindowEvents = function (winEl, header) {
     winEl.addEventListener('pointerdown', () => {
       ns.bringToFront(winEl);
     });
@@ -95,18 +169,7 @@
       e.stopPropagation();
     });
 
-    // Right-aligned ••• menu trigger
-    pill.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-    });
-
-    pill.addEventListener('click', (e) => {
-      e.stopPropagation();
-      ns.bringToFront(winEl);
-      showWindowMenu(pill, winEl);
-    });
-
-    // Full-header drag (hold Shift while dragging to trigger Overlay Layer drop-zone docking)
+    // Full-header drag (hold configured dock modifier while dragging to trigger Overlay Layer drop-zone docking)
     header.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.stopPropagation();
@@ -135,8 +198,8 @@
         if (moved) {
           ns.setBounds(winEl, { x: origLeft + dx, y: origTop + dy }, true);
 
-          // If Shift is held and LayoutBridge + Overlay are active, preview Tiled drop zones
-          if (ev.shiftKey && window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.previewDock === 'function') {
+          // If configured dock modifier is held and LayoutBridge + Overlay are active, preview Tiled drop zones
+          if (isDockModifierPressed(ev) && window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.previewDock === 'function') {
             activeDropTarget = window.TSH_LayoutBridge.previewDock(winEl, ev.clientX, ev.clientY);
           } else if (window.TSH_Overlay) {
             window.TSH_Overlay.clear();
@@ -165,7 +228,8 @@
     header.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      showWindowMenu(pill, winEl);
+      ns.bringToFront(winEl);
+      showWindowMenu(e.clientX, e.clientY, winEl);
     });
 
     header.addEventListener('dblclick', (e) => {
