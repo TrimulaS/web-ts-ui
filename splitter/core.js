@@ -32,7 +32,7 @@
 
   /**
    * Synchronizes empty-state class (.tsh-is-empty) and ensures leaf panels
-   * contain a .tsh-tiled-overlay-bar title element.
+   * contain a .tsh-tiled-drag-shield with its top .tsh-tiled-overlay-bar label.
    */
   ns._syncPanelEmptyState = function (panel) {
     if (!(panel instanceof HTMLElement) || !panel.classList.contains('tsh-panel')) return;
@@ -46,21 +46,24 @@
       return;
     }
 
-    // Ensure overlay title bar exists on leaf panels
-    let bar = panel.querySelector(':scope > .tsh-tiled-overlay-bar');
-    if (!bar) {
-      bar = document.createElement('div');
+    let shield = panel.querySelector(':scope > .tsh-tiled-drag-shield');
+    if (!shield) {
+      shield = document.createElement('div');
+      shield.className = 'tsh-tiled-drag-shield';
+
+      const bar = document.createElement('div');
       bar.className = 'tsh-tiled-overlay-bar';
-      bar.textContent = panel.id || 'Tiled Panel';
-      panel.appendChild(bar);
-      if (typeof ns._bindTiledOverlayBar === 'function') {
-        ns._bindTiledOverlayBar(panel, bar);
+      bar.textContent = panel.id || 'Tiled Area';
+      shield.appendChild(bar);
+
+      panel.appendChild(shield);
+      if (typeof ns._bindTiledDragShield === 'function') {
+        ns._bindTiledDragShield(panel, shield);
       }
     }
 
-    // Panel is empty if it has no children other than .tsh-tiled-overlay-bar or .tsh-stacked-layer
     const meaningfulChildren = Array.from(panel.children).filter(
-      (c) => !c.classList.contains('tsh-tiled-overlay-bar') && c.dataset.tshRole !== 'stacked-layer'
+      (c) => !c.classList.contains('tsh-tiled-drag-shield') && c.dataset.tshRole !== 'stacked-layer'
     );
     panel.classList.toggle('tsh-is-empty', meaningfulChildren.length === 0);
   };
@@ -139,7 +142,7 @@
         mutations.forEach((mutation) => {
           const changedNodes = [...mutation.addedNodes, ...mutation.removedNodes];
           const hasMeaningfulChange = changedNodes.some(
-            (node) => !(node instanceof HTMLElement) || !node.classList.contains('tsh-tiled-overlay-bar')
+            (node) => !(node instanceof HTMLElement) || !node.classList.contains('tsh-tiled-drag-shield')
           );
 
           if (!hasMeaningfulChange) return;

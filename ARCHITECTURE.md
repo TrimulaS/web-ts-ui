@@ -57,3 +57,72 @@ lets use foe
 button show only containers in tree view
 
 properties div
+
+consider, give your estimiation you have something to improove or see collisions or conflicts needs my answer - lets discuss,  otherwise - please implement
+I.Please consider bugs:
+1. Collapse buttons on splitter rigt after showing displaying as dots (see screnshot), only after changeing orientation and back the are seen as should be whole buttonse (same screensshot)
+
+2. still split wflying window  works wrong (see screenshot with 2 read arrows it shows splitter (vertical line at the left while border between divs is horizontal line) )
+II. And suggest next modification, 
+3 add option helping differentiate windows  with shading (it could be activated/deactivated with settings) (e.g. beige shade for tiled-shade [t-shade] and  turquoise for flying-shade [s-shade] change to colors you think fit better)
+
+:: Popup menus, now they are:
+Tiled area popup Items:
+Split Vertically [same]      [t-shade]
+Split Horizontally [same]    [t-shade]
+Mount Content [same]
+New Floating Window   [s-shade]
+Remove pannel
+
+:: Stacked area popup Items:
+Maximize Window             [s-shade]
+Bring Front                 [s-shade]
+Send back                   [s-shade]
+Split Vertically [same]      [t-shade]
+Split Horizontally [same]     [t-shade]
+Mount Content [same]
+(b.)>> ADD: New Floating Window [same]
+Dock into Tiled Viewport     [s-shade]
+Close window
+
+
+  a. seems menu on flying window has no spinners on items split (see screenshot,) but they should be equivalent on both (the items same on stacked  and   tiled marked [same]). [do you think it is reasonable make it some layout (html or js) for same items? and save it as Window (Forms) 
+  b. add New Floating Window item to  Stacked area popup
+  c. it is not clear where it will docck (item Dock to Tiled viewport do you think ti tis reasonable? to have sauch item?)
+  d. Change menu items Split V & H (seems mor inthuitically split vertically it should cut vertically - do you think? let's adopt names )
+  e.  Ragarding UI popup menu, add to it background same to empty div pattern to identify it as UI-related menu.
+
+
+
+
+Create new space:
+ - flying to the root: hostDiv and empty
+
+
+UI-config-key:
+    a.Lets cosider holding space key (UI-config-key): how to exclude collision with comomn operations: typing text in field 
+    a.a. consider same thing for docking key (now Shift). Check if both added to settingss and avaliable to assign
+    b.  when UI-config-key activated lets highlight not just titles but whole intrnal div spaces (both stalked [s-shade] and tiled [t-shade], and titles of stacked highlited a bit other color) to hint user all areas it could operate. all higlighted area become draggable (for moving and docking).
+    Highlighting should be differ for stacked and tiled areas s-shade t-shade.
+    c. add option to ddisable titles for stacked windows (seems all functoinality is now manageble whe all area higlighted by ui-config-key)
+    d. as far as all area now is draaagble on stacked window, allow to hide 95% (show 5%) on top border as it  already works on left bottom and right borders
+    e. add same shading to items related to stack [s-shade] and tiled [t-shade] has same shade  on its background.
+    f. modify itesm Bring Front, Send back put them to item "Order" (or find other name best fit)and add it as shifted with 2 more often met in such kind of application
+    Order>> • Bring to Front: Moves the element all the way to the top layer.
+            • Bring Forward: Moves the element up by one layer.
+            • Send Backward: Moves the element down by one layer.
+            • Send to Back: Moves the element all the way to the bottom layer
+    g. do you think items  Close window Remove pannel should have same name?
+    e. New Floating Window  should creates flying window having root:hostDiv as host but not clicked element as now.
+
+
+
+
+
+ 
+ Also reoreder items (and make )
+ 
+  it should be shown:
+  - rbm click on flying window title
+
+

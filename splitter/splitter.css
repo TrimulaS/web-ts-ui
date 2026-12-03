@@ -42,6 +42,7 @@
   user-select: none;
   box-sizing: border-box;
   margin: 0;
+  overflow: visible;
   z-index: 10;
   background-color: var(--tsh-splitter, #444444);
   transition: background-color 0.15s ease;
@@ -55,29 +56,36 @@
   cursor: col-resize;
   flex-direction: column;
   height: 100%;
-  padding: 6px 0;
+  padding: 4px 0;
 }
 
 .tsh-split-vertical > .tsh-splitter {
   cursor: row-resize;
   flex-direction: row;
   width: 100%;
-  padding: 0 6px;
+  padding: 0 4px;
 }
 
+/* Fixed 14x14 Collapse Buttons so they never crush to dots on thin splitters */
 .tsh-splitter-btn {
-  background: rgba(0, 0, 0, 0.65);
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  background: rgba(30, 30, 30, 0.82);
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: 3px;
   font-size: 9px;
   line-height: 1;
-  padding: 2px;
+  padding: 0;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 11;
+  z-index: 15;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .tsh-splitter-btn:hover {
@@ -89,30 +97,111 @@
   display: none !important;
 }
 
-/* Custom Right-Mouse-Button Context Menu */
+/* Empty Tiled Panel Glass Glare Pattern */
+.tsh-panel.tsh-is-empty:not(.tsh-split-horizontal):not(.tsh-split-vertical) {
+  background-image: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.06) 0%,
+    rgba(255, 255, 255, 0.26) 38%,
+    rgba(255, 255, 255, 0.02) 40%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.12);
+}
+
+/* Full-Area Drag Shield & t-shade Highlight when UI-config-key (Space) is held */
+.tsh-tiled-drag-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  display: none;
+  cursor: grab;
+  box-sizing: border-box;
+  border: 2px dashed rgba(180, 140, 80, 0.75);
+  background: rgba(222, 195, 152, 0.28); /* t-shade (Beige / Sand) */
+}
+
+.tsh-tiled-drag-shield:active {
+  cursor: grabbing;
+}
+
+body.tsh-ui-config-active .tsh-panel:not(.tsh-split-horizontal):not(.tsh-split-vertical) > .tsh-tiled-drag-shield {
+  display: block;
+}
+
+body.tsh-ui-config-active.tsh-no-shading .tsh-tiled-drag-shield {
+  background: rgba(128, 128, 128, 0.12);
+  border-color: rgba(128, 128, 128, 0.5);
+}
+
+.tsh-tiled-overlay-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 20px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  background: rgba(165, 130, 75, 0.9);
+  color: #ffffff;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* Custom Context Menu with Frosted UI Pattern & t-shade / s-shade items */
 .tsh-context-menu {
   position: fixed;
   z-index: 99999;
-  background: var(--tsh-menu-bg, #252526);
-  color: var(--tsh-text-primary, #cccccc);
-  border: 1px solid var(--tsh-menu-border, #454545);
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  background-color: var(--tsh-menu-bg, #ffffff);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(128, 128, 128, 0.06) 100%
+  );
+  color: var(--tsh-text-primary, #1f2328);
+  border: 1px solid var(--tsh-menu-border, #d0d7de);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   padding: 4px 0;
-  min-width: 210px;
+  min-width: 215px;
   font-family: system-ui, -apple-system, sans-serif;
   font-size: 13px;
   user-select: none;
 }
 
 .tsh-menu-header {
-  padding: 4px 12px;
+  padding: 5px 12px;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-transform: uppercase;
-  color: var(--tsh-text-muted, #888888);
-  border-bottom: 1px solid var(--tsh-border, #333333);
+  letter-spacing: 0.4px;
+  border-bottom: 1px solid var(--tsh-border, #d0d7de);
   margin-bottom: 4px;
+}
+
+.tsh-menu-header.tsh-badge-tiled {
+  background-color: rgba(210, 180, 140, 0.32);
+  color: #8a6224;
+  border-left: 3px solid #b8893c;
+}
+
+.tsh-menu-header.tsh-badge-stacked {
+  background-color: rgba(32, 178, 170, 0.25);
+  color: #0e7c76;
+  border-left: 3px solid #20b2aa;
+}
+
+/* Menu Item Shading (t-shade = Beige, s-shade = Turquoise) */
+.tsh-menu-item.tsh-t-shade {
+  background-color: rgba(210, 180, 140, 0.16);
+}
+
+.tsh-menu-item.tsh-s-shade {
+  background-color: rgba(32, 178, 170, 0.14);
 }
 
 .tsh-menu-item {
@@ -125,80 +214,29 @@
 }
 
 .tsh-menu-item:hover {
-  background: var(--tsh-bg-selected, #094771);
+  background-color: var(--tsh-bg-selected, #0078d7) !important;
   color: var(--tsh-text-selected, #ffffff);
 }
 
 .tsh-menu-item.tsh-danger:hover {
-  background: #b42318;
+  background-color: #b42318 !important;
   color: #ffffff;
 }
 
 .tsh-menu-divider {
   height: 1px;
-  background: var(--tsh-border, #333333);
+  background: var(--tsh-border, #d0d7de);
   margin: 4px 0;
 }
 
 .tsh-menu-spinner {
   width: 44px;
-  background: var(--tsh-bg-input, #3c3c3c);
-  color: var(--tsh-text-primary, #ffffff);
-  border: 1px solid var(--tsh-border, #555555);
+  background: var(--tsh-bg-input, #ffffff);
+  color: var(--tsh-text-primary, #1f2328);
+  border: 1px solid var(--tsh-border, #888888);
   border-radius: 2px;
   padding: 2px 4px;
   font-size: 12px;
-}
-
-/* Empty Tiled Panel Glass Glare Pattern (auto-removed when content is mounted) */
-.tsh-panel.tsh-is-empty:not(.tsh-split-horizontal):not(.tsh-split-vertical) {
-  background-image: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.08) 0%,
-    rgba(255, 255, 255, 0.28) 38%,
-    rgba(255, 255, 255, 0.03) 40%,
-    rgba(255, 255, 255, 0.14) 100%
-  );
-  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.12);
-}
-
-/* Maya-style Spacebar Overlay Title Bar on Tiled Panels */
-.tsh-tiled-overlay-bar {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 22px;
-  z-index: 50;
-  display: none;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 8px;
-  background: rgba(0, 120, 215, 0.88);
-  color: #ffffff;
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: grab;
-  user-select: none;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-}
-
-body.tsh-show-tiled-bars .tsh-panel:not(.tsh-split-horizontal):not(.tsh-split-vertical) > .tsh-tiled-overlay-bar {
-  display: flex;
-}
-
-/* Color-coded Context Menu Headers & Sliding Submenus */
-.tsh-menu-header.tsh-badge-tiled {
-  background-color: rgba(0, 120, 215, 0.14);
-  color: #0078d7;
-  border-left: 3px solid #0078d7;
-}
-
-.tsh-menu-header.tsh-badge-stacked {
-  background-color: rgba(217, 119, 6, 0.16);
-  color: #d97706;
-  border-left: 3px solid #d97706;
 }
 
 .tsh-menu-has-sub {
@@ -210,12 +248,18 @@ body.tsh-show-tiled-bars .tsh-panel:not(.tsh-split-horizontal):not(.tsh-split-ve
   position: absolute;
   left: 100%;
   top: -4px;
-  min-width: 190px;
-  background: var(--tsh-menu-bg, #252526);
-  color: var(--tsh-text-primary, #cccccc);
-  border: 1px solid var(--tsh-menu-border, #454545);
-  border-radius: 4px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+  min-width: 195px;
+  background-color: var(--tsh-menu-bg, #ffffff);
+  background-image: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(128, 128, 128, 0.06) 100%
+  );
+  color: var(--tsh-text-primary, #1f2328);
+  border: 1px solid var(--tsh-menu-border, #d0d7de);
+  border-radius: 5px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
   padding: 4px 0;
   z-index: 100000;
 }

@@ -11,6 +11,8 @@ window.TSH_SettingsStore = (function () {
   const SCHEMA = [
     // UI Category
     { key: 'theme', label: 'Interface Theme', category: 'UI', type: 'select', options: ['light', 'gray', 'dark'], defaultValue: 'light' },
+    { key: 'enableAreaShading', label: 'Tiled / Stacked Shading', category: 'UI', type: 'boolean', defaultValue: true },
+    { key: 'showWindowTitles', label: 'Show Window Titles', category: 'UI', type: 'boolean', defaultValue: true },
     { key: 'hostMarginPx', label: 'Host Margin (px)', category: 'UI', type: 'number', min: 0, max: 100, defaultValue: 10 },
     { key: 'hostBorderPx', label: 'Host Border (px)', category: 'UI', type: 'number', min: 0, max: 20, defaultValue: 1 },
     { key: 'splitterThicknessPx', label: 'Splitter Size (px)', category: 'UI', type: 'number', min: 2, max: 20, defaultValue: 6 },
@@ -41,7 +43,7 @@ window.TSH_SettingsStore = (function () {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        // Support both flat and segmented { ui, hotkeys, general } JSON payloads
+        // Support both flat and segmented { UI, Hotkeys, General } JSON payloads
         const flat = parsed.sections
           ? { ...parsed.sections.UI, ...parsed.sections.Hotkeys, ...parsed.sections.General }
           : parsed;

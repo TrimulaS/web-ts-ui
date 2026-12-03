@@ -83,7 +83,7 @@
 
   /**
    * Clamps and applies window position & dimensions inside hostDiv bounds,
-   * allowing windows to slide off-edge until only MIN_VISIBLE_PERCENT remains visible.
+   * allowing windows to slide off any edge until only MIN_VISIBLE_PERCENT remains visible.
    */
   ns.setBounds = function (winEl, bounds, updateRatios = true) {
     const layerEl = winEl.parentElement;
@@ -106,8 +106,7 @@
 
     const minX = -(w - minKeepX);
     const maxX = hostW - minKeepX;
-    // Keep top header accessible (y >= 0) so user can always grab the title bar back
-    const minY = 0;
+    const minY = -(h - minKeepY);
     const maxY = hostH - minKeepY;
 
     x = Math.max(minX, Math.min(x, maxX));
@@ -170,11 +169,18 @@
     const body = winEl.querySelector('.tsh-win-body');
     if (!body) return [];
 
+    // Detach stacked drag shield temporarily so TSH_Splitter only sees real content
+    const shield = body.querySelector(':scope > .tsh-stacked-drag-shield');
+    if (shield) shield.remove();
+
     if (!body.classList.contains('tsh-host')) {
       window.TSH_Splitter.init(body);
       body.style.backgroundColor = 'transparent';
     }
-    return window.TSH_Splitter.split(body, orientation, count);
+    const created = window.TSH_Splitter.split(body, orientation, count);
+
+    if (shield) body.appendChild(shield);
+    return created;
   };
 
   /**
@@ -208,7 +214,10 @@
     }
 
     const syncBodyEmpty = () => {
-      body.classList.toggle('tsh-is-empty', body.childNodes.length === 0);
+      const meaningfulChildren = Array.from(body.childNodes).filter(
+        (n) => !(n instanceof HTMLElement && n.classList.contains('tsh-stacked-drag-shield'))
+      );
+      body.classList.toggle('tsh-is-empty', meaningfulChildren.length === 0);
     };
     syncBodyEmpty();
     new MutationObserver(syncBodyEmpty).observe(body, { childList: true });
@@ -263,6 +272,28 @@
     if (idx !== -1) {
       ctx.windows.splice(idx, 1);
       ctx.windows.push(winEl);
+      syncZIndices(ctx);
+    }
+  };
+
+  ns.bringForward = function (winEl) {
+    const hostDiv = winEl.parentElement?.parentElement;
+    const ctx = getHostContext(hostDiv);
+    if (!ctx) return;
+    const idx = ctx.windows.indexOf(winEl);
+    if (idx !== -1 && idx < ctx.windows.length - 1) {
+      [ctx.windows[idx], ctx.windows[idx + 1]] = [ctx.windows[idx + 1], ctx.windows[idx]];
+      syncZIndices(ctx);
+    }
+  };
+
+  ns.sendBackward = function (winEl) {
+    const hostDiv = winEl.parentElement?.parentElement;
+    const ctx = getHostContext(hostDiv);
+    if (!ctx) return;
+    const idx = ctx.windows.indexOf(winEl);
+    if (idx > 0) {
+      [ctx.windows[idx], ctx.windows[idx - 1]] = [ctx.windows[idx - 1], ctx.windows[idx]];
       syncZIndices(ctx);
     }
   };
