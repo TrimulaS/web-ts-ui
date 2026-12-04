@@ -289,6 +289,14 @@
     if (!isUiConfigActive) return;
 
     const panel = e.target.closest('.tsh-panel');
+    const floatWin = e.target.closest('.tsh-float-win');
+
+    // If the right-click occurred inside a Floating Window, ONLY treat it as a Tiled Panel
+    // if that Tiled Panel is nested *inside* the Floating Window (not the background host behind it).
+    if (floatWin && (!panel || !floatWin.contains(panel))) {
+      return;
+    }
+
     if (panel) {
       e.preventDefault();
       if (window.TSH_MenuBuilder && typeof window.TSH_MenuBuilder.showTiledMenu === 'function') {

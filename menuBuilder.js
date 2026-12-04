@@ -88,6 +88,55 @@ window.TSH_MenuBuilder = (function () {
     return item;
   }
 
+  function createNewWindowItem(localTargetEl) {
+    const item = document.createElement('div');
+    item.className = 'tsh-menu-item';
+    applyShade(item, 'stacked');
+
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = 'New Floating Window';
+
+    const scopeWrap = document.createElement('label');
+    scopeWrap.style.display = 'inline-flex';
+    scopeWrap.style.alignItems = 'center';
+    scopeWrap.style.gap = '3px';
+    scopeWrap.style.fontSize = '11px';
+    scopeWrap.style.cursor = 'pointer';
+    scopeWrap.title = 'Checked [⌂]: Mount in Root Host (hostDiv) | Unchecked: Nest inside clicked area';
+    scopeWrap.onclick = (e) => e.stopPropagation();
+    scopeWrap.onpointerdown = (e) => e.stopPropagation();
+
+    const chk = document.createElement('input');
+    chk.type = 'checkbox';
+    chk.checked = true; // Default: mount in root hostDiv
+    chk.style.margin = '0';
+    chk.style.cursor = 'pointer';
+
+    const sym = document.createElement('span');
+    sym.textContent = '⌂';
+
+    scopeWrap.appendChild(chk);
+    scopeWrap.appendChild(sym);
+
+    item.appendChild(labelSpan);
+    item.appendChild(scopeWrap);
+
+    item.onclick = () => {
+      if (window.TSH_Stacked) {
+        const rootHost = document.getElementById('hostDiv') || document.querySelector('.tsh-host');
+        const targetHost = chk.checked ? rootHost : (localTargetEl || rootHost);
+        window.TSH_Stacked.createWindow(targetHost, {
+          title: chk.checked ? 'Floating Layer' : 'Nested Layer',
+          width: 280,
+          height: 190
+        });
+      }
+      close();
+    };
+
+    return item;
+  }
+
   function createDivider() {
     const div = document.createElement('div');
     div.className = 'tsh-menu-divider';
@@ -214,14 +263,7 @@ window.TSH_MenuBuilder = (function () {
 
       if (window.TSH_Stacked) {
         menu.appendChild(createDivider());
-        menu.appendChild(createActionItem('New Floating Window', 'stacked', () => {
-          const rootHost = document.getElementById('hostDiv') || target.closest('.tsh-host') || target;
-          window.TSH_Stacked.createWindow(rootHost, {
-            title: 'Floating Layer',
-            width: 320,
-            height: 220
-          });
-        }));
+        menu.appendChild(createNewWindowItem(target));
       }
 
       if (target.parentElement && target.parentElement.dataset.tshRole) {
@@ -271,7 +313,7 @@ window.TSH_MenuBuilder = (function () {
       }));
     }
 
-    const body = winEl.querySelector('.tsh-win-body');
+    const body = winEl.querySelector(':scope > .tsh-win-body');
     const isLeafBody = body && !body.classList.contains('tsh-split-horizontal') && !body.classList.contains('tsh-split-vertical');
     if (isLeafBody) {
       const mountSub = createMountSubmenu((tpl) => {
@@ -288,14 +330,7 @@ window.TSH_MenuBuilder = (function () {
     }
 
     menu.appendChild(createDivider());
-    menu.appendChild(createActionItem('New Floating Window', 'stacked', () => {
-      const rootHost = document.getElementById('hostDiv') || winEl.parentElement?.parentElement;
-      window.TSH_Stacked.createWindow(rootHost, {
-        title: 'Floating Layer',
-        width: 320,
-        height: 220
-      });
-    }));
+    menu.appendChild(createNewWindowItem(winEl.querySelector(':scope > .tsh-win-body')));
 
     menu.appendChild(createDivider());
     menu.appendChild(createActionItem('Close Area', 'stacked', () => {

@@ -282,6 +282,10 @@
       ratios = items.map(() => equal);
     }
 
+    // Strip overlay drag shield from targetPanel before moving existing widget content
+    const oldShield = targetPanel.querySelector(':scope > .tsh-tiled-drag-shield');
+    if (oldShield) oldShield.remove();
+
     // Preserve existing content or nested split tree inside the first new panel
     const isAlreadySplit = targetPanel.classList.contains('tsh-split-horizontal') ||
                            targetPanel.classList.contains('tsh-split-vertical');

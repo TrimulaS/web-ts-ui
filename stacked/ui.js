@@ -3,7 +3,7 @@
  * - Whole-area dragging & s-shade highlighting when UI-config-key (Space) is held
  * - Dynamic Shift-key docking switch mid-drag + live drag frame outline
  * - Adaptive edge-peek strip drag & context menu
- * - UI context menu gated by UI-config-key so inner widgets keep native right-click
+ * - UI context menu gated by UI-config-key so inner widgets & nested tiled panels keep their right-click
  */
 (function (ns, cfg) {
   'use strict';
@@ -82,6 +82,9 @@
           ns.setBounds(winEl, { x: origLeft + dx, y: origTop + dy }, true);
           dockModifierHeld = isDockModEvent(ev);
           updateDragVisuals(ev.clientX, ev.clientY, dockModifierHeld);
+          if (window.TSH_Splitter?.refreshAdaptiveTiledBars) {
+            window.TSH_Splitter.refreshAdaptiveTiledBars();
+          }
         }
       }
 
@@ -132,6 +135,11 @@
     });
 
     winEl.addEventListener('contextmenu', (e) => {
+      const nestedTiled = e.target.closest('.tsh-panel, .tsh-splitter');
+      if (nestedTiled && winEl.contains(nestedTiled)) {
+        return; // Let splitter/ui.js handle nested tiled panels inside this window
+      }
+
       if (document.body.classList.contains('tsh-ui-config-active')) {
         e.preventDefault();
         e.stopPropagation();
@@ -140,7 +148,6 @@
           window.TSH_MenuBuilder.showStackedMenu(e.clientX, e.clientY, winEl);
         }
       }
-      // Otherwise do NOT stopPropagation or preventDefault so inner widget context menus work freely
     });
 
     header.addEventListener('dblclick', (e) => {
@@ -193,6 +200,9 @@
           }
 
           ns.setBounds(winEl, { x: nextX, y: nextY, width: nextW, height: nextH }, true);
+          if (window.TSH_Splitter?.refreshAdaptiveTiledBars) {
+            window.TSH_Splitter.refreshAdaptiveTiledBars();
+          }
         }
 
         function onResizeUp(ev) {
