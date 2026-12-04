@@ -1,12 +1,25 @@
 /**
  * TSH-WebUI: Shared Context Menu Builder
  * Unifies Tiled and Stacked popup menus with t-shade (beige) & s-shade (turquoise) highlights,
- * intuitive split spinners, sliding catalog submenus, and 4-level Z-order controls.
+ * intuitive split spinners with uniform SVG icons, sliding catalog submenus, and 4-level Z-order controls.
  */
 window.TSH_MenuBuilder = (function () {
   'use strict';
 
   let activeMenu = null;
+
+  const SPLIT_ICONS = {
+    // Rectangle with vertical center divider (cuts Left | Right)
+    verticalCut: `<svg width="16" height="14" viewBox="0 0 16 14" style="vertical-align:middle; margin-right:6px; flex-shrink:0;">
+      <rect x="1" y="1" width="14" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="8" y1="1" x2="8" y2="13" stroke="currentColor" stroke-width="1.4"/>
+    </svg>`,
+    // Rectangle with horizontal center divider (cuts Top / Bottom)
+    horizontalCut: `<svg width="16" height="14" viewBox="0 0 16 14" style="vertical-align:middle; margin-right:6px; flex-shrink:0;">
+      <rect x="1" y="1" width="14" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <line x1="1" y1="7" x2="15" y2="7" stroke="currentColor" stroke-width="1.4"/>
+    </svg>`
+  };
 
   function close() {
     if (activeMenu) {
@@ -33,13 +46,15 @@ window.TSH_MenuBuilder = (function () {
     el.classList.add(shadeType === 'tiled' ? 'tsh-t-shade' : 'tsh-s-shade');
   }
 
-  function createSpinnerItem(label, shadeType, onApply) {
+  function createSpinnerItem(label, iconSvg, shadeType, onApply) {
     const item = document.createElement('div');
     item.className = 'tsh-menu-item';
     applyShade(item, shadeType);
 
-    const span = document.createElement('span');
-    span.textContent = label;
+    const leftWrap = document.createElement('span');
+    leftWrap.style.display = 'inline-flex';
+    leftWrap.style.alignItems = 'center';
+    leftWrap.innerHTML = `${iconSvg}<span>${label}</span>`;
 
     const spin = document.createElement('input');
     spin.type = 'number';
@@ -51,7 +66,7 @@ window.TSH_MenuBuilder = (function () {
     spin.onmousedown = (e) => e.stopPropagation();
     spin.onpointerdown = (e) => e.stopPropagation();
 
-    item.appendChild(span);
+    item.appendChild(leftWrap);
     item.appendChild(spin);
     item.onclick = () => {
       const count = Math.max(2, parseInt(spin.value, 10) || 2);
@@ -173,10 +188,10 @@ window.TSH_MenuBuilder = (function () {
       menu.appendChild(createActionItem('Flip Cut Orientation', 'tiled', () => window.TSH_Splitter.toggleOrientation(target.parentElement)));
     } else {
       // Intuitive split names: vertical cut = Left/Right ('horizontal' flex); horizontal cut = Top/Bottom ('vertical' flex)
-      menu.appendChild(createSpinnerItem('Split Left / Right', 'tiled', (count) => {
+      menu.appendChild(createSpinnerItem('Split Left / Right', SPLIT_ICONS.verticalCut, 'tiled', (count) => {
         window.TSH_Splitter.split(target, 'horizontal', count);
       }));
-      menu.appendChild(createSpinnerItem('Split Top / Bottom', 'tiled', (count) => {
+      menu.appendChild(createSpinnerItem('Split Top / Bottom', SPLIT_ICONS.horizontalCut, 'tiled', (count) => {
         window.TSH_Splitter.split(target, 'vertical', count);
       }));
 
@@ -248,10 +263,10 @@ window.TSH_MenuBuilder = (function () {
 
     if (window.TSH_Splitter) {
       menu.appendChild(createDivider());
-      menu.appendChild(createSpinnerItem('Split Left / Right', 'tiled', (count) => {
+      menu.appendChild(createSpinnerItem('Split Left / Right', SPLIT_ICONS.verticalCut, 'tiled', (count) => {
         window.TSH_Stacked.splitWindow(winEl, 'horizontal', count);
       }));
-      menu.appendChild(createSpinnerItem('Split Top / Bottom', 'tiled', (count) => {
+      menu.appendChild(createSpinnerItem('Split Top / Bottom', SPLIT_ICONS.horizontalCut, 'tiled', (count) => {
         window.TSH_Stacked.splitWindow(winEl, 'vertical', count);
       }));
     }

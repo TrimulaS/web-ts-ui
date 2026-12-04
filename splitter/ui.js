@@ -1,6 +1,6 @@
 /**
  * TSH-WebUI: Splitter UI & Interaction Layer
- * Manages pointer dragging, collapse button triggers, tiled drag shields, and RMB context menu delegation.
+ * Manages pointer dragging, collapse button triggers, tiled drag shields, adaptive tiled bars, and RMB context menu delegation.
  */
 (function (ns, cfg) {
   'use strict';
@@ -19,6 +19,82 @@
     );
   }
 
+  /**
+   * Positions leaf panel grab bars along the longest visible inner edge whenever
+   * any panel border is clipped off-screen relative to hostDiv.
+   */
+  ns.refreshAdaptiveTiledBars = function () {
+    const rootHost = document.getElementById('hostDiv') || document.querySelector('.tsh-host');
+    if (!rootHost) return;
+    const hostRect = rootHost.getBoundingClientRect();
+
+    document.querySelectorAll('.tsh-panel:not(.tsh-split-horizontal):not(.tsh-split-vertical)').forEach((panel) => {
+      const bar = panel.querySelector(':scope > .tsh-tiled-drag-shield > .tsh-tiled-overlay-bar');
+      if (!bar) return;
+
+      const pRect = panel.getBoundingClientRect();
+      // Compute visible intersection with root hostDiv
+      const visLeft = Math.max(hostRect.left, pRect.left);
+      const visRight = Math.min(hostRect.right, pRect.right);
+      const visTop = Math.max(hostRect.top, pRect.top);
+      const visBottom = Math.min(hostRect.bottom, pRect.bottom);
+
+      const visW = visRight - visLeft;
+      const visH = visBottom - visTop;
+
+      // Fully hidden / covered outside host bounds -> hide bar until parent is moved back
+      if (visW <= 4 || visH <= 4) {
+        bar.style.display = 'none';
+        return;
+      }
+
+      bar.style.display = 'flex';
+      bar.style.cssText = 'display: flex;';
+      const label = panel.id || 'Tiled Area';
+
+      const topClipped = pRect.top < hostRect.top - 1;
+      const bottomClipped = pRect.bottom > hostRect.bottom + 1;
+      const leftClipped = pRect.left < hostRect.left - 1;
+      const rightClipped = pRect.right > hostRect.right + 1;
+
+      // Standard unclipped top bar
+      if (!topClipped && !leftClipped && !rightClipped) {
+        bar.style.top = '0px';
+        bar.style.left = '0px';
+        bar.style.right = '0px';
+        bar.style.height = '20px';
+        bar.textContent = label;
+        return;
+      }
+
+      // Clipped: dock grab strip along the longest visible inner border
+      const offsetTop = Math.max(0, visTop - pRect.top);
+      const offsetLeft = Math.max(0, visLeft - pRect.left);
+
+      if (visH >= visW) {
+        bar.style.top = `${offsetTop}px`;
+        bar.style.height = `${visH}px`;
+        bar.style.width = '18px';
+        bar.textContent = '⋮';
+        if (leftClipped) {
+          bar.style.right = `${Math.max(0, pRect.right - visRight)}px`;
+        } else {
+          bar.style.left = `${offsetLeft}px`;
+        }
+      } else {
+        bar.style.left = `${offsetLeft}px`;
+        bar.style.width = `${visW}px`;
+        bar.style.height = '18px';
+        bar.textContent = label;
+        if (topClipped) {
+          bar.style.bottom = `${Math.max(0, pRect.bottom - visBottom)}px`;
+        } else {
+          bar.style.top = `${offsetTop}px`;
+        }
+      }
+    });
+  };
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeMenus();
@@ -29,6 +105,7 @@
     if (e.code === keyName || e.key === keyName) {
       e.preventDefault();
       document.body.classList.add('tsh-ui-config-active');
+      ns.refreshAdaptiveTiledBars();
     }
   });
 
@@ -44,10 +121,10 @@
   });
 
   /**
-   * Drag-to-Dock or Center-Swap handler for Tiled Panel Drag Shields.
+   * Drag-to-Dock or Center-Swap handler for Tiled Panel Drag Shields and Overlay Bars.
    */
-  ns._bindTiledDragShield = function (panel, shield) {
-    shield.addEventListener('pointerdown', (e) => {
+  ns._bindTiledDragShield = function (panel, shield, bar) {
+    function startTiledDrag(handleEl, e) {
       if (e.button !== 0 || panel.dataset.tshRole === 'host') return;
       e.stopPropagation();
       e.preventDefault();
@@ -58,7 +135,7 @@
       const origRect = panel.getBoundingClientRect();
       let activeDrop = null;
 
-      shield.setPointerCapture(e.pointerId);
+      handleEl.setPointerCapture(e.pointerId);
 
       function onMove(ev) {
         if (window.TSH_Overlay && typeof window.TSH_Overlay.drawDragOutline === 'function') {
@@ -77,18 +154,26 @@
       }
 
       function onUp(ev) {
-        shield.releasePointerCapture(ev.pointerId);
-        shield.removeEventListener('pointermove', onMove);
-        shield.removeEventListener('pointerup', onUp);
+        handleEl.releasePointerCapture(ev.pointerId);
+        handleEl.removeEventListener('pointermove', onMove);
+        handleEl.removeEventListener('pointerup', onUp);
         if (window.TSH_Overlay) window.TSH_Overlay.clear();
         if (activeDrop && window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.executeTiledMove === 'function') {
           window.TSH_LayoutBridge.executeTiledMove(panel, activeDrop);
         }
+        ns.refreshAdaptiveTiledBars();
       }
 
-      shield.addEventListener('pointermove', onMove);
-      shield.addEventListener('pointerup', onUp);
-    });
+      handleEl.addEventListener('pointermove', onMove);
+      handleEl.addEventListener('pointerup', onUp);
+    }
+
+    if (shield) {
+      shield.addEventListener('pointerdown', (e) => startTiledDrag(shield, e));
+    }
+    if (bar) {
+      bar.addEventListener('pointerdown', (e) => startTiledDrag(bar, e));
+    }
   };
 
   /**
@@ -114,6 +199,7 @@
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         ns.collapseSplitter(splitter, btn.dataset.dir);
+        ns.refreshAdaptiveTiledBars();
       });
     });
 
@@ -176,6 +262,7 @@
         document.body.style.cursor = '';
         document.removeEventListener('mousemove', onMouseMove);
         document.removeEventListener('mouseup', onMouseUp);
+        ns.refreshAdaptiveTiledBars();
       }
 
       document.addEventListener('mousemove', onMouseMove);

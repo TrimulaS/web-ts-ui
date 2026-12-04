@@ -2,12 +2,13 @@
  * TSH-WebUI: Stacked Layout UI & Interaction Layer
  * - Whole-area dragging & s-shade highlighting when UI-config-key (Space) is held
  * - Dynamic Shift-key docking switch mid-drag + live drag frame outline
+ * - Adaptive edge-peek strip drag & context menu
  * - UI context menu gated by UI-config-key so inner widgets keep native right-click
  */
 (function (ns, cfg) {
   'use strict';
 
-  ns._bindWindowEvents = function (winEl, header, shield) {
+  ns._bindWindowEvents = function (winEl, header, shield, edgeStrip) {
     winEl.addEventListener('pointerdown', () => {
       ns.bringToFront(winEl);
     });
@@ -103,10 +104,21 @@
       handleEl.addEventListener('pointerup', onUp);
     }
 
-    // Bind drag to both top title bar and full-area UI-config-key shield
+    // Bind drag to top title bar, full-area UI-config-key shield, and adaptive edge-peek strip
     header.addEventListener('pointerdown', (e) => startWindowDrag(header, e));
     if (shield) {
       shield.addEventListener('pointerdown', (e) => startWindowDrag(shield, e));
+    }
+    if (edgeStrip) {
+      edgeStrip.addEventListener('pointerdown', (e) => startWindowDrag(edgeStrip, e));
+      edgeStrip.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ns.bringToFront(winEl);
+        if (window.TSH_MenuBuilder) {
+          window.TSH_MenuBuilder.showStackedMenu(e.clientX, e.clientY, winEl);
+        }
+      });
     }
 
     // UI Context Menu: works on header RMB OR anywhere on window when UI-config-key is active

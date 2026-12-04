@@ -1,6 +1,6 @@
 /**
  * TSH-WebUI: Stacked Layout Core Engine
- * Manages floating Z-order windows, normalized proportional scaling, and recursive splitting.
+ * Manages floating Z-order windows, normalized proportional scaling, adaptive edge-peek strips, and recursive splitting.
  */
 (function (ns, cfg) {
   'use strict';
@@ -15,6 +15,51 @@
 
   function getHostContext(hostDiv) {
     return hostRegistry.get(hostDiv) || null;
+  }
+
+  function updateAdaptiveEdgeStrip(winEl, x, y, w, h, hostW, hostH) {
+    const strip = winEl.querySelector(':scope > .tsh-win-edge-strip');
+    if (!strip) return;
+
+    const clippedTop = y < 0;
+    const clippedBottom = y + h > hostH;
+    const clippedLeft = x < 0;
+    const clippedRight = x + w > hostW;
+
+    if (!clippedTop && !clippedBottom && !clippedLeft && !clippedRight) {
+      strip.classList.remove('tsh-strip-active');
+      return;
+    }
+
+    const visW = Math.min(hostW, x + w) - Math.max(0, x);
+    const visH = Math.min(hostH, y + h) - Math.max(0, y);
+
+    strip.className = 'tsh-win-edge-strip tsh-strip-active';
+    strip.style.cssText = '';
+    strip.textContent = visH >= visW ? '⋮' : '⋯';
+
+    // Place 16px grab strip along the longest visible inner edge
+    if (visH >= visW) {
+      // Vertical strip along visible left or right inner edge
+      strip.style.top = `${Math.max(0, -y)}px`;
+      strip.style.height = `${Math.max(20, visH)}px`;
+      strip.style.width = '16px';
+      if (clippedLeft) {
+        strip.style.right = '0px';
+      } else {
+        strip.style.left = '0px';
+      }
+    } else {
+      // Horizontal strip along visible top or bottom inner edge
+      strip.style.left = `${Math.max(0, -x)}px`;
+      strip.style.width = `${Math.max(20, visW)}px`;
+      strip.style.height = '16px';
+      if (clippedTop) {
+        strip.style.bottom = '0px';
+      } else {
+        strip.style.top = '0px';
+      }
+    }
   }
 
   /**
@@ -59,6 +104,7 @@
           winEl.style.top = '0px';
           winEl.style.width = `${hostW}px`;
           winEl.style.height = `${hostH}px`;
+          updateAdaptiveEdgeStrip(winEl, 0, 0, hostW, hostH, hostW, hostH);
         } else if (winEl.dataset.ratioW) {
           const rx = parseFloat(winEl.dataset.ratioX) || 0;
           const ry = parseFloat(winEl.dataset.ratioY) || 0;
@@ -123,6 +169,8 @@
       winEl.dataset.ratioW = (w / hostW).toFixed(6);
       winEl.dataset.ratioH = (h / hostH).toFixed(6);
     }
+
+    updateAdaptiveEdgeStrip(winEl, x, y, w, h, hostW, hostH);
   };
 
   /**
@@ -162,25 +210,15 @@
    * Splits a floating window's internal body using TSH_Splitter (if loaded).
    */
   ns.splitWindow = function (winEl, orientation = 'horizontal', count = 2) {
-    if (!window.TSH_Splitter) {
-      logError('splitWindow', 'TSH_Splitter module is not loaded.');
-      return [];
-    }
-    const body = winEl.querySelector('.tsh-win-body');
+    if (!window.TSH_Splitter) return [];
+    const body = winEl.querySelector(':scope > .tsh-win-body');
     if (!body) return [];
-
-    // Detach stacked drag shield temporarily so TSH_Splitter only sees real content
-    const shield = body.querySelector(':scope > .tsh-stacked-drag-shield');
-    if (shield) shield.remove();
 
     if (!body.classList.contains('tsh-host')) {
       window.TSH_Splitter.init(body);
       body.style.backgroundColor = 'transparent';
     }
-    const created = window.TSH_Splitter.split(body, orientation, count);
-
-    if (shield) body.appendChild(shield);
-    return created;
+    return window.TSH_Splitter.split(body, orientation, count);
   };
 
   /**
@@ -213,21 +251,23 @@
       body.innerHTML = options.content;
     }
 
-    const shield = document.createElement('div');
-    shield.className = 'tsh-stacked-drag-shield';
-    body.appendChild(shield);
-
     const syncBodyEmpty = () => {
-      const realChildren = Array.from(body.children).filter(
-        (c) => !c.classList.contains('tsh-stacked-drag-shield')
-      );
-      body.classList.toggle('tsh-is-empty', realChildren.length === 0);
+      body.classList.toggle('tsh-is-empty', body.childNodes.length === 0);
     };
     syncBodyEmpty();
     new MutationObserver(syncBodyEmpty).observe(body, { childList: true });
 
+    const shield = document.createElement('div');
+    shield.className = 'tsh-stacked-drag-shield';
+
+    const edgeStrip = document.createElement('div');
+    edgeStrip.className = 'tsh-win-edge-strip';
+    edgeStrip.title = 'Drag to move window back into view';
+
     winEl.appendChild(header);
     winEl.appendChild(body);
+    winEl.appendChild(shield);
+    winEl.appendChild(edgeStrip);
 
     ['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].forEach((dir) => {
       const r = document.createElement('div');
@@ -248,7 +288,7 @@
     }, true);
 
     if (typeof ns._bindWindowEvents === 'function') {
-      ns._bindWindowEvents(winEl, header, shield);
+      ns._bindWindowEvents(winEl, header, shield, edgeStrip);
     }
 
     ns.bringToFront(winEl);
@@ -328,6 +368,8 @@
         height: parseFloat(winEl.dataset.prevH) || cfg.DEFAULT_HEIGHT_PX
       }, true);
     } else {
+      const hostW = layerEl.clientWidth;
+      const hostH = layerEl.clientHeight;
       winEl.dataset.prevX = parseFloat(winEl.style.left) || 0;
       winEl.dataset.prevY = parseFloat(winEl.style.top) || 0;
       winEl.dataset.prevW = parseFloat(winEl.style.width) || cfg.DEFAULT_WIDTH_PX;
@@ -336,8 +378,9 @@
       winEl.classList.add('tsh-maximized');
       winEl.style.left = '0px';
       winEl.style.top = '0px';
-      winEl.style.width = `${layerEl.clientWidth}px`;
-      winEl.style.height = `${layerEl.clientHeight}px`;
+      winEl.style.width = `${hostW}px`;
+      winEl.style.height = `${hostH}px`;
+      updateAdaptiveEdgeStrip(winEl, 0, 0, hostW, hostH, hostW, hostH);
     }
     ns.bringToFront(winEl);
   };

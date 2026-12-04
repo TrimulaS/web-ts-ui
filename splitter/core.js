@@ -58,7 +58,12 @@
 
       panel.appendChild(shield);
       if (typeof ns._bindTiledDragShield === 'function') {
-        ns._bindTiledDragShield(panel, shield);
+        ns._bindTiledDragShield(panel, shield, bar);
+      }
+    } else {
+      const bar = shield.querySelector(':scope > .tsh-tiled-overlay-bar');
+      if (bar && panel.id && bar.textContent !== panel.id) {
+        bar.textContent = panel.id;
       }
     }
 

@@ -31,7 +31,7 @@
   border-radius: 0;
 }
 
-/* Window Header Bar (Optional via showWindowTitles setting) */
+/* Window Header Bar (Forced visible whenever UI-config-key is active) */
 .tsh-win-header {
   flex: 0 0 22px;
   height: 22px;
@@ -44,20 +44,22 @@
   user-select: none;
   touch-action: none;
   cursor: grab;
-  transition: background-color 0.15s ease;
+  z-index: 65;
 }
 
 .tsh-win-header:active {
   cursor: grabbing;
 }
 
-body.tsh-hide-win-titles .tsh-win-header {
+body.tsh-hide-win-titles:not(.tsh-ui-config-active) .tsh-win-header {
   display: none !important;
 }
 
-/* Distinct header highlight when UI-config-key is active */
+/* Distinct Turquoise Title Bar when UI-config-key is active (never clashes with beige tiled bars) */
 body.tsh-ui-config-active .tsh-win-header {
-  background-color: rgba(14, 124, 118, 0.88);
+  display: flex !important;
+  background-color: #0e7c76;
+  border-bottom: 1px solid #20b2aa;
   color: #ffffff;
 }
 
@@ -76,7 +78,7 @@ body.tsh-ui-config-active .tsh-win-title {
   flex: 1 1 auto;
 }
 
-/* Body container (supports both single widgets and TSH_Splitter sub-trees cleanly) */
+/* Clean Body Container (100% compatible with nested TSH_Splitter sub-trees) */
 .tsh-win-body {
   flex: 1 1 0;
   min-height: 0;
@@ -92,28 +94,24 @@ body.tsh-ui-config-active .tsh-win-title {
   flex-direction: column;
 }
 
-/* Empty Floating Window Frosted Grid Pattern */
+/* Unified Empty Area Frosted Dot Pattern */
 .tsh-win-body.tsh-is-empty:not(.tsh-split-horizontal):not(.tsh-split-vertical) {
   background-image:
     linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 55%, rgba(255, 255, 255, 0.12) 100%),
-    radial-gradient(rgba(128, 128, 128, 0.22) 1px, transparent 1px);
+    radial-gradient(rgba(128, 128, 128, 0.24) 1px, transparent 1px);
   background-size: 100% 100%, 12px 12px;
 }
 
-/* Full-Area s-shade Drag Shield when UI-config-key (Space) is held */
+/* Non-blocking s-shade Outline & Empty-Area Drag Surface when UI-config-key is held */
 .tsh-stacked-drag-shield {
   position: absolute;
   inset: 0;
-  z-index: 60;
+  z-index: 62;
   display: none;
-  cursor: grab;
+  pointer-events: none; /* Allows operating nested tiled panels inside this floating window */
   box-sizing: border-box;
-  border: 2px dashed rgba(32, 178, 170, 0.85);
-  background: rgba(32, 178, 170, 0.24); /* s-shade (Turquoise) */
-}
-
-.tsh-stacked-drag-shield:active {
-  cursor: grabbing;
+  border: 2px dashed rgba(32, 178, 170, 0.9);
+  background: rgba(32, 178, 170, 0.18); /* s-shade (Turquoise) */
 }
 
 body.tsh-ui-config-active .tsh-stacked-drag-shield {
@@ -123,6 +121,42 @@ body.tsh-ui-config-active .tsh-stacked-drag-shield {
 body.tsh-ui-config-active.tsh-no-shading .tsh-stacked-drag-shield {
   background: rgba(128, 128, 128, 0.12);
   border-color: rgba(128, 128, 128, 0.5);
+}
+
+/* If the floating window body is empty, allow dragging from anywhere inside it */
+body.tsh-ui-config-active .tsh-win-body.tsh-is-empty ~ .tsh-stacked-drag-shield {
+  pointer-events: auto;
+  cursor: grab;
+}
+
+body.tsh-ui-config-active .tsh-win-body.tsh-is-empty ~ .tsh-stacked-drag-shield:active {
+  cursor: grabbing;
+}
+
+/* Adaptive Edge-Peek Strip: docks along longest visible inner edge when window is pushed off-border */
+.tsh-win-edge-strip {
+  position: absolute;
+  z-index: 75;
+  display: none;
+  background: rgba(14, 124, 118, 0.95);
+  border: 1px solid #20b2aa;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+  pointer-events: auto;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.4);
+}
+
+.tsh-win-edge-strip:active {
+  cursor: grabbing;
+}
+
+body.tsh-ui-config-active .tsh-win-edge-strip.tsh-strip-active {
+  display: flex;
 }
 
 /* 8-Direction Resize Handles */
