@@ -96,9 +96,9 @@
       leftDiv.id = 'leftDiv';
       viewDiv.id = 'viewDiv';
 
-      // Mount Stacked Layer on hostDiv so floating windows span the full workspace
+      // Mount Stacked Layer on hostDiv and register hostDiv as docking root across all panels
       window.TSH_Stacked.init(hostDiv);
-      window.TSH_LayoutBridge.registerTiledTarget(viewDiv);
+      window.TSH_LayoutBridge.registerTiledTarget(hostDiv);
       window.TSH_LayoutBridge.registerStackedHost(hostDiv);
 
       function applyRuntimeSettings(state) {

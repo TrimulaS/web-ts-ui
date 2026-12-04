@@ -1,4 +1,4 @@
-/* TSH-WebUI: Overlay Layer (Visual Feedback & Drop-Zone Highlights) */
+/* TSH-WebUI: Overlay Layer (Visual Feedback, Drop-Zones & Drag Frame Outline) */
 
 .tsh-overlay-layer {
   position: fixed;
@@ -32,4 +32,30 @@
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+}
+
+/* Lightweight Moving Frame Indicator (shows what is being dragged without lag) */
+.tsh-overlay-drag-outline {
+  position: fixed;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 2px dashed #ff9800;
+  background: rgba(255, 152, 0, 0.08);
+  border-radius: 4px;
+  display: none;
+  z-index: 9001;
+}
+
+.tsh-overlay-drag-tag {
+  position: absolute;
+  top: -20px;
+  left: 0;
+  background: #ff9800;
+  color: #111111;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px 3px 0 0;
+  white-space: nowrap;
 }

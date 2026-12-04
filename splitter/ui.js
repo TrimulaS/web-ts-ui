@@ -53,10 +53,24 @@
       e.preventDefault();
       closeMenus();
 
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const origRect = panel.getBoundingClientRect();
       let activeDrop = null;
+
       shield.setPointerCapture(e.pointerId);
 
       function onMove(ev) {
+        if (window.TSH_Overlay && typeof window.TSH_Overlay.drawDragOutline === 'function') {
+          const offsetX = ev.clientX - startX;
+          const offsetY = ev.clientY - startY;
+          window.TSH_Overlay.drawDragOutline({
+            left: origRect.left + offsetX,
+            top: origRect.top + offsetY,
+            width: origRect.width,
+            height: origRect.height
+          }, `Moving: ${panel.id || 'Tiled Area'}`);
+        }
         if (window.TSH_LayoutBridge && typeof window.TSH_LayoutBridge.previewTiledMove === 'function') {
           activeDrop = window.TSH_LayoutBridge.previewTiledMove(panel, ev.clientX, ev.clientY);
         }
@@ -173,20 +187,26 @@
    * Global contextmenu delegate for TSH panels and splitters.
    */
   document.addEventListener('contextmenu', (e) => {
-    if (cfg.REQUIRE_CTRL_FOR_RMB && !e.ctrlKey) return;
+    const isUiConfigActive = document.body.classList.contains('tsh-ui-config-active');
 
-    // Allow native browser context menu (Cut/Copy/Paste) inside editable areas or form inputs
-    if (isTypingTarget(e)) {
+    const splitter = e.target.closest('.tsh-splitter');
+    if (splitter) {
+      e.preventDefault();
+      if (window.TSH_MenuBuilder && typeof window.TSH_MenuBuilder.showTiledMenu === 'function') {
+        window.TSH_MenuBuilder.showTiledMenu(e.clientX, e.clientY, splitter);
+      }
       return;
     }
 
-    const splitter = e.target.closest('.tsh-splitter');
-    const panel = splitter ? null : e.target.closest('.tsh-panel');
-    const target = splitter || panel;
+    // Only intercept panel right-clicks when UI-config-key (Space) is held
+    if (!isUiConfigActive) return;
 
-    if (target && window.TSH_MenuBuilder && typeof window.TSH_MenuBuilder.showTiledMenu === 'function') {
+    const panel = e.target.closest('.tsh-panel');
+    if (panel) {
       e.preventDefault();
-      window.TSH_MenuBuilder.showTiledMenu(e.clientX, e.clientY, target);
+      if (window.TSH_MenuBuilder && typeof window.TSH_MenuBuilder.showTiledMenu === 'function') {
+        window.TSH_MenuBuilder.showTiledMenu(e.clientX, e.clientY, panel);
+      }
     }
   });
 

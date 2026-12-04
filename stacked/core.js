@@ -213,11 +213,15 @@
       body.innerHTML = options.content;
     }
 
+    const shield = document.createElement('div');
+    shield.className = 'tsh-stacked-drag-shield';
+    body.appendChild(shield);
+
     const syncBodyEmpty = () => {
-      const meaningfulChildren = Array.from(body.childNodes).filter(
-        (n) => !(n instanceof HTMLElement && n.classList.contains('tsh-stacked-drag-shield'))
+      const realChildren = Array.from(body.children).filter(
+        (c) => !c.classList.contains('tsh-stacked-drag-shield')
       );
-      body.classList.toggle('tsh-is-empty', meaningfulChildren.length === 0);
+      body.classList.toggle('tsh-is-empty', realChildren.length === 0);
     };
     syncBodyEmpty();
     new MutationObserver(syncBodyEmpty).observe(body, { childList: true });
@@ -244,7 +248,7 @@
     }, true);
 
     if (typeof ns._bindWindowEvents === 'function') {
-      ns._bindWindowEvents(winEl, header);
+      ns._bindWindowEvents(winEl, header, shield);
     }
 
     ns.bringToFront(winEl);
